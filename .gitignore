@@ -1,0 +1,30 @@
+# Bundler config
+/.bundle
+
+# Environment files (secrets)
+/.env*
+!/.env*.erb
+
+# Logs and temp files
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+
+# Pid files
+/tmp/pids/*
+!/tmp/pids/
+!/tmp/pids/.keep
+
+# Uploaded files / local DB files
+/storage/*
+!/storage/.keep
+/tmp/storage/*
+!/tmp/storage/
+!/tmp/storage/.keep
+
+# Compiled assets
+/public/assets
+
+# Key that decrypts config/credentials.yml.enc: never commit this
+/config/master.key
