@@ -1,4 +1,11 @@
 Rails.application.routes.draw do
+  # Swagger UI and the OpenAPI document. Development and test only: the rswag
+  # gems are not installed in production, so the mounts must not exist there.
+  if Rails.env.local?
+    mount Rswag::Ui::Engine => "/api-docs"
+    mount Rswag::Api::Engine => "/api-docs"
+  end
+
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

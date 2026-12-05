@@ -1,0 +1,49 @@
+---
+openapi: 3.0.1
+info:
+  title: Landchecker API
+  version: v1
+paths:
+  "/up":
+    get:
+      summary: Health check
+      tags:
+      - Health
+      responses:
+        '200':
+          description: app is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - timestamp
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - up
+                  timestamp:
+                    type: string
+                    format: date-time
+        '500':
+          description: app is down
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - timestamp
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - down
+                  timestamp:
+                    type: string
+                    format: date-time
+servers:
+- url: http://localhost:3000
+  description: Local development

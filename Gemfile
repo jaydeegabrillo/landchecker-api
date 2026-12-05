@@ -47,4 +47,12 @@ group :development, :test do
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
+
+  # Test framework. Request specs double as the API documentation (see rswag).
+  gem "rspec-rails", "~> 8.1"
+
+  # Swagger / OpenAPI docs generated from request specs [https://github.com/rswag/rswag]
+  gem "rswag-api", "~> 2.17"
+  gem "rswag-ui", "~> 2.17"
+  gem "rswag-specs", "~> 2.17"
 end
