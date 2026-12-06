@@ -90,7 +90,8 @@ RSpec.configure do |config|
           property: {
             type: :object,
             required: %w[ id title description price discount_price rooms property_type listing_type status
-                          address suburb_or_city latitude longitude created_at updated_at images cover_image_url ],
+                          address suburb_or_city latitude longitude created_at updated_at images cover_image_url
+                          map_url ],
             properties: {
               id: { type: :integer },
               title: { type: :string },
@@ -101,6 +102,12 @@ RSpec.configure do |config|
               cover_image_url: {
                 type: :string, format: :uri,
                 description: 'The first photo, or a placeholder image when there are none: always safe to show'
+              },
+              map_url: {
+                type: :string, format: :uri,
+                description: 'Google Maps link for the listing: pins latitude/longitude when both are set, ' \
+                             'otherwise searches the address. Open it in a new tab (phones open the Maps app).',
+                example: 'https://www.google.com/maps/search/?api=1&query=-37.8236%2C144.998'
               },
               description: { type: :string, nullable: true },
               price: { type: :number, description: 'Sale price, or weekly rent for rentals' },

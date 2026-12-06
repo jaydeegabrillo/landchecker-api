@@ -292,8 +292,9 @@ RSpec.describe "Properties", type: :request do
             expect(json_body["latitude"]).to eq(-37.8236)
             expect(json_body.keys).to match_array(%w[
               id title description price discount_price rooms property_type listing_type status
-              address suburb_or_city latitude longitude created_at updated_at images cover_image_url
+              address suburb_or_city latitude longitude created_at updated_at images cover_image_url map_url
             ])
+            expect(json_body["map_url"]).to start_with("https://www.google.com/maps/search/?api=1&query=-37.8236%2C")
             expect(json_body["images"].map { |image| image["url"] }).to eq(%w[ https://example.com/1.jpg https://example.com/2.jpg ])
             expect(json_body["images"].first.keys).to match_array(%w[ id url alt_text position ])
             expect(json_body["cover_image_url"]).to eq("https://example.com/1.jpg")

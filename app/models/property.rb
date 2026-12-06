@@ -32,11 +32,22 @@ class Property < ApplicationRecord
     images.first&.url || PropertyImage::PLACEHOLDER_URL
   end
 
+  MAP_SEARCH_URL = "https://www.google.com/maps/search/".freeze
+
+  # A Google Maps link that opens the listing (the app on phones, the website
+  # elsewhere): the exact spot when both coordinates are known, otherwise a
+  # search for the street address.
+  def map_url
+    query = latitude && longitude ? "#{latitude.to_f},#{longitude.to_f}" : "#{address}, #{suburb_or_city}"
+    "#{MAP_SEARCH_URL}?#{URI.encode_www_form(api: 1, query: query)}"
+  end
+
   def api_json(watchlist_item_id: :omit)
     json = slice(API_ATTRIBUTES)
     NUMBER_ATTRIBUTES.each { |name| json[name] = self[name]&.to_f }
     json["images"] = images.map(&:api_json)
     json["cover_image_url"] = cover_image_url
+    json["map_url"] = map_url
     json["watchlist_item_id"] = watchlist_item_id unless watchlist_item_id == :omit
     json
   end
