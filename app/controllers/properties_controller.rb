@@ -1,12 +1,13 @@
 # Listings. Reading is public: a logged-in person (valid Bearer token) also sees
 # which properties they saved, and a token that is sent but invalid is a 401.
-# Creating needs a login; editing and deleting are for the listing's owner only.
+# Creating needs a login; editing and deleting are for the listing's seller only.
 class PropertiesController < ApplicationController
   include Pagination
 
+  # seller_id is never accepted: the seller is whoever creates the listing.
   PERMITTED = %i[
     title description price discount_price rooms property_type listing_type status
-    address suburb_or_city latitude longitude
+    address suburb_or_city latitude longitude contact_name contact_email contact_phone
   ].freeze
 
   # Reading is public. Declaring `before_action :authenticate!` again here would
@@ -40,8 +41,11 @@ class PropertiesController < ApplicationController
     render json: with_saved([ json ]).first
   end
 
+  # Contact details the seller leaves out come from their account; a field sent
+  # as null stays empty (e.g. phone only, no email).
   def create
-    property = current_user.properties.create!(property_params)
+    defaults = { "contact_name" => current_user.name, "contact_email" => current_user.email }
+    property = current_user.listings.create!(property_params.to_h.reverse_merge(defaults))
 
     render json: property_json(property, {}), status: :created
   end
@@ -70,10 +74,10 @@ class PropertiesController < ApplicationController
       params.expect(property: PERMITTED)
     end
 
-    # 404 when it does not exist, 403 when it is someone else's.
+    # 404 when it does not exist, 403 when it is someone else's or has no seller.
     def set_owned_property
       @property = Property.find(params[:id])
-      raise ErrorRendering::Forbidden, "You can only change your own listings" unless @property.user_id == current_user.id
+      raise ErrorRendering::Forbidden, "You can only change your own listings" unless @property.seller_id == current_user.id
     end
 
     # params.expect silently drops a list or object next to valid fields, which

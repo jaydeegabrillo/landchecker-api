@@ -32,6 +32,16 @@ RSpec.describe "db/seeds.rb" do
     expect(User.find_by(email: "jane@example.com").watchlist_items).to exist
   end
 
+  it "gives Jane a few listings of her own, some listings no seller, and everyone contact details" do
+    run_seeds
+
+    expect(User.find_by(email: "jane@example.com").listings.pluck(:title))
+      .to contain_exactly("Period home on a tree-lined street", "Low-maintenance unit for investors")
+    expect(Property.where(seller_id: nil)).to exist
+    expect(Property.where(seller_id: nil).distinct.pluck(:contact_name)).to include("Harbour & Co Realty")
+    expect(Property.where(contact_name: nil).or(Property.where(contact_email: nil, contact_phone: nil))).not_to exist
+  end
+
   it "adds the requested number of generated listings, all passing the model's rules" do
     run_seeds
 

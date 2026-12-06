@@ -59,6 +59,12 @@ module BulkPropertySeeds
   }.freeze
   TYPE_WEIGHTS = { "house" => 35, "apartment" => 30, "townhouse" => 15, "unit" => 15, "land" => 5 }.freeze
 
+  # Fictional agencies: their listings have no seller account, only contact details.
+  AGENCIES = [
+    { contact_name: "Harbour & Co Realty", contact_email: "hello@harbourco.example", contact_phone: "03 9000 1234" },
+    { contact_name: "Northside Property Group", contact_email: "sales@northside.example", contact_phone: "03 9000 5678" }
+  ].freeze
+
   module_function
 
   def count
@@ -104,8 +110,18 @@ module BulkPropertySeeds
     created = rng.rand(0.0..180.0).days.ago
     title = "#{ADJECTIVES.sample(random: rng)} #{rooms.zero? ? '' : "#{rooms}-bedroom "}#{type} #{FEATURES.sample(random: rng)}"
 
+    # 85% are John's; the rest come from an agency, with no seller account.
+    # (One random number either way, so the generated data stays the same.)
+    seller = rng.rand < 0.85 ? owners.first : nil
+    contact = if seller
+      { contact_name: seller.name, contact_email: seller.email, contact_phone: nil }
+    else
+      AGENCIES[index % AGENCIES.size]
+    end
+
     {
-      user_id: owners[rng.rand < 0.85 ? 0 : 1].id,
+      seller_id: seller&.id,
+      **contact,
       title: title,
       description: "#{title} in #{suburb}. Generated sample listing ##{index + 1}.",
       property_type: type,
@@ -142,4 +158,4 @@ module BulkPropertySeeds
   def round_to(number, step) = (number.to_f / step).round * step
 end
 
-BulkPropertySeeds.run([ User.find_by!(email: "john@example.com"), User.find_by!(email: "jane@example.com") ])
+BulkPropertySeeds.run([ User.find_by!(email: "john@example.com") ])

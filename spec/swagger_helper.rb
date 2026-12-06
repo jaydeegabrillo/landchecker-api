@@ -91,7 +91,7 @@ RSpec.configure do |config|
             type: :object,
             required: %w[ id title description price discount_price rooms property_type listing_type status
                           address suburb_or_city latitude longitude created_at updated_at images cover_image_url
-                          map_url ],
+                          map_url seller_id contact_name contact_email contact_phone ],
             properties: {
               id: { type: :integer },
               title: { type: :string },
@@ -120,6 +120,14 @@ RSpec.configure do |config|
               suburb_or_city: { type: :string },
               latitude: { type: :number, nullable: true },
               longitude: { type: :number, nullable: true },
+              seller_id: {
+                type: :integer, nullable: true,
+                description: 'The user who listed it (only they can edit it); null for a listing with no seller ' \
+                             'account, such as an agency listing. Compare with your own id to spot your listings.'
+              },
+              contact_name: { type: :string, description: 'Who to contact about this listing' },
+              contact_email: { type: :string, format: :email, nullable: true },
+              contact_phone: { type: :string, nullable: true, description: 'At least one of email or phone is set' },
               created_at: { type: :string, format: 'date-time' },
               updated_at: { type: :string, format: 'date-time' },
               watchlist_item_id: {
@@ -154,7 +162,14 @@ RSpec.configure do |config|
               address: { type: :string },
               suburb_or_city: { type: :string },
               latitude: { type: :number, nullable: true, minimum: -90, maximum: 90 },
-              longitude: { type: :number, nullable: true, minimum: -180, maximum: 180 }
+              longitude: { type: :number, nullable: true, minimum: -180, maximum: 180 },
+              contact_name: { type: :string, maxLength: 100,
+                              description: 'On create, defaults to your account name when left out' },
+              contact_email: { type: :string, format: :email, nullable: true, maxLength: 255,
+                               description: 'On create, defaults to your account email when left out' },
+              contact_phone: { type: :string, nullable: true, maxLength: 30, example: '+61 412 345 678',
+                               description: 'Digits, spaces and + ( ) - . with at least 6 digits. ' \
+                                            'An email, a phone number, or both must remain set.' }
             }
           },
           page_meta: {

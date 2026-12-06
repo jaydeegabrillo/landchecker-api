@@ -1,0 +1,186 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="landchecker-erd" name="Landchecker ERD">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ============ USERS ============ -->
+        <mxCell id="users" value="users" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="320" height="212" as="geometry" />
+        </mxCell>
+        <mxCell id="u_id" value="&lt;b&gt;PK&lt;/b&gt;  id : bigint" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="users">
+          <mxGeometry y="30" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="u_email" value="&lt;b&gt;UK&lt;/b&gt;  email : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="users">
+          <mxGeometry y="56" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="u_name" value="name : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="users">
+          <mxGeometry y="82" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="u_pw" value="password_digest : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="users">
+          <mxGeometry y="108" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="u_tv" value="token_version : integer  default 0" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="users">
+          <mxGeometry y="134" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="u_ca" value="created_at : datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="users">
+          <mxGeometry y="160" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="u_ua" value="updated_at : datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="users">
+          <mxGeometry y="186" width="320" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- ============ WATCHLIST_ITEMS ============ -->
+        <mxCell id="watchlist" value="watchlist_items" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="340" width="320" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="w_id" value="&lt;b&gt;PK&lt;/b&gt;  id : bigint" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="watchlist">
+          <mxGeometry y="30" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="w_user" value="&lt;b&gt;FK&lt;/b&gt;  user_id : bigint  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="watchlist">
+          <mxGeometry y="56" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="w_prop" value="&lt;b&gt;FK&lt;/b&gt;  property_id : bigint  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="watchlist">
+          <mxGeometry y="82" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="w_ca" value="created_at : datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="watchlist">
+          <mxGeometry y="108" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="w_ua" value="updated_at : datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="watchlist">
+          <mxGeometry y="134" width="320" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- ============ REVOKED_TOKENS ============ -->
+        <mxCell id="revoked" value="revoked_tokens" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="590" width="320" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="r_id" value="&lt;b&gt;PK&lt;/b&gt;  id : bigint" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="revoked">
+          <mxGeometry y="30" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="r_jti" value="&lt;b&gt;UK&lt;/b&gt;  jti : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="revoked">
+          <mxGeometry y="56" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="r_exp" value="expires_at : datetime  NOT NULL (indexed)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="revoked">
+          <mxGeometry y="82" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="r_note" value="Logout denylist: a token's jti is stored until it expires. Not related to other tables." style="text;html=1;whiteSpace=wrap;fontSize=11;fontColor=#666666;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="40" y="704" width="320" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- ============ PROPERTIES (new seller / contact columns highlighted) ============ -->
+        <mxCell id="properties" value="properties" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="480" y="40" width="380" height="524" as="geometry" />
+        </mxCell>
+        <mxCell id="p_id" value="&lt;b&gt;PK&lt;/b&gt;  id : bigint" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="30" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_seller" value="&lt;b&gt;FK&lt;/b&gt;  seller_id : bigint  NULL &lt;i&gt;(the user who listed it)&lt;/i&gt;" style="text;strokeColor=none;fillColor=#ffe6cc;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="56" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_title" value="title : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="82" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_desc" value="description : text" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="108" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_price" value="price : decimal(12,2)  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="134" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_disc" value="discount_price : decimal(12,2)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="160" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_rooms" value="rooms : integer  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="186" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ptype" value="property_type : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="212" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ltype" value="listing_type : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="238" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_status" value="status : string  NOT NULL default 'available'" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="264" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_addr" value="address : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="290" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_suburb" value="suburb_or_city : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="316" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_lat" value="latitude : decimal(10,7)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="342" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_lng" value="longitude : decimal(10,7)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="368" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_cname" value="contact_name : string  NOT NULL" style="text;strokeColor=none;fillColor=#ffe6cc;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="394" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_cemail" value="contact_email : string  &lt;i&gt;(email or phone required)&lt;/i&gt;" style="text;strokeColor=none;fillColor=#ffe6cc;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="420" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_cphone" value="contact_phone : string" style="text;strokeColor=none;fillColor=#ffe6cc;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="446" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ca" value="created_at : datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="472" width="380" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ua" value="updated_at : datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="properties">
+          <mxGeometry y="498" width="380" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- ============ PROPERTY_IMAGES ============ -->
+        <mxCell id="images" value="property_images" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="960" y="40" width="320" height="212" as="geometry" />
+        </mxCell>
+        <mxCell id="i_id" value="&lt;b&gt;PK&lt;/b&gt;  id : bigint" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="images">
+          <mxGeometry y="30" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="i_prop" value="&lt;b&gt;FK&lt;/b&gt;  property_id : bigint  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="images">
+          <mxGeometry y="56" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="i_url" value="url : string  NOT NULL" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="images">
+          <mxGeometry y="82" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="i_alt" value="alt_text : string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="images">
+          <mxGeometry y="108" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="i_pos" value="position : integer  NOT NULL default 0" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="images">
+          <mxGeometry y="134" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="i_ca" value="created_at : datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="images">
+          <mxGeometry y="160" width="320" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="i_ua" value="updated_at : datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=36;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="images">
+          <mxGeometry y="186" width="320" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- ============ RELATIONSHIPS (crow's foot) ============ -->
+        <!-- A property has zero or one seller; a user sells zero or many properties ("My listings"). -->
+        <mxCell id="rel_user_listings" value="&lt;b&gt;sells&lt;/b&gt;&lt;br&gt;(My listings)" style="edgeStyle=entityRelationEdgeStyle;fontSize=11;html=1;endArrow=ERzeroToMany;startArrow=ERzeroToOne;endFill=0;startFill=0;rounded=0;strokeColor=#d79b00;strokeWidth=2;fontColor=#b46504;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="u_id" target="p_seller">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_watch" value="saves" style="edgeStyle=entityRelationEdgeStyle;fontSize=11;html=1;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;rounded=0;" edge="1" parent="1" source="u_id" target="w_user">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_prop_watch" value="saved in" style="edgeStyle=entityRelationEdgeStyle;fontSize=11;html=1;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;rounded=0;" edge="1" parent="1" source="p_id" target="w_prop">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_prop_images" value="has photos" style="edgeStyle=entityRelationEdgeStyle;fontSize=11;html=1;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;rounded=0;" edge="1" parent="1" source="p_id" target="i_prop">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ============ MY LISTINGS CALLOUT ============ -->
+        <mxCell id="my_listings" value="&lt;b&gt;My listings&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;GET /users/{id}/properties&lt;/font&gt;&lt;br&gt;(logged in, own id only, else 403)&lt;br&gt;&lt;br&gt;= properties WHERE seller_id = your id&lt;br&gt;ORDER BY created_at DESC, every status&lt;br&gt;Served by index (seller_id, created_at)&lt;br&gt;&lt;br&gt;&lt;b&gt;seller_id is optional&lt;/b&gt;: NULL means a listing with no seller account (e.g. an agency). Nobody can edit those through the API.&lt;br&gt;&lt;br&gt;&lt;b&gt;Contact details are required&lt;/b&gt;: contact_name, plus contact_email or contact_phone. On create they default to the seller's account name and email." style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;arcSize=6;" vertex="1" parent="1">
+          <mxGeometry x="960" y="290" width="320" height="274" as="geometry" />
+        </mxCell>
+
+        <!-- ============ NOTES ============ -->
+        <mxCell id="notes" value="&lt;b&gt;Indexes &amp;amp; constraints&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;users&lt;/b&gt;: unique(email)&lt;br&gt;&lt;b&gt;watchlist_items&lt;/b&gt;: unique(user_id, property_id), so a property can be saved once per user; index(property_id)&lt;br&gt;&lt;b&gt;property_images&lt;/b&gt;: index(property_id, position); position &amp;gt;= 0&lt;br&gt;&lt;b&gt;properties&lt;/b&gt;:&lt;br&gt;&amp;bull; index(seller_id, created_at) for My listings; index(property_type), index(rooms), index(created_at), index(latitude, longitude)&lt;br&gt;&amp;bull; index(COALESCE(discount_price, price)) and index(listing_type, status, COALESCE(discount_price, price)) for price search&lt;br&gt;&amp;bull; GIN trigram indexes on title, address, suburb_or_city for text search&lt;br&gt;&amp;bull; checks: contact_email or contact_phone is set; property_type in (house, apartment, townhouse, unit, land); listing_type in (sale, rent); status in (available, under_offer, sold, leased); price &amp;gt;= 0; rooms &amp;gt;= 0; 0 &amp;lt;= discount_price &amp;lt; price; latitude -90..90; longitude -180..180&lt;br&gt;&lt;br&gt;&lt;b&gt;All foreign keys&lt;/b&gt;: ON DELETE CASCADE (deleting a user removes the listings they sell and their watchlist; deleting a property removes its photos and watchlist entries)&lt;br&gt;&lt;br&gt;&lt;font color=&quot;#b46504&quot;&gt;&amp;#9632;&lt;/font&gt; Highlighted columns: added for sellers and contact details (migration 20261207090000)" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#ffffff;strokeColor=#999999;fontSize=11;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="480" y="600" width="800" height="250" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

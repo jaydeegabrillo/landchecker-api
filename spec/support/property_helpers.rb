@@ -5,7 +5,9 @@ module PropertyHelpers
 
   def create_property(**attributes)
     Property.create!({
-      user: listing_owner,
+      seller: listing_owner,
+      contact_name: "Agent",
+      contact_email: "agent@example.com",
       title: "Family home",
       description: "A nice place.",
       price: 800_000,

@@ -190,7 +190,10 @@ RSpec.describe "Properties", type: :request do
 
     post "Create a listing" do
       tags "Properties"
-      description "Creates a listing owned by you. Only you can edit or delete it."
+      description "Creates a listing with you as its seller (`seller_id`). Only you can edit or delete it, and it " \
+                  "shows in `GET /users/{your id}/properties`. Contact details: `contact_name` defaults to your " \
+                  "name and `contact_email` to your email when you leave them out; send `contact_phone` too, or " \
+                  "instead (null clears a field). A listing needs a contact name and an email or phone number."
       consumes "application/json"
       produces "application/json"
       security [ { bearerAuth: [] } ]
@@ -215,21 +218,54 @@ RSpec.describe "Properties", type: :request do
       response "201", "created" do
         schema "$ref" => "#/components/schemas/property"
 
-        let(:body) { { property: valid_attributes } }
+        context "without contact details: your account's name and email are used" do
+          let(:body) { { property: valid_attributes } }
 
-        run_test! do
-          expect(json_body["title"]).to eq("Sunny flat")
-          expect(json_body["status"]).to eq("available")
-          expect(Property.find(json_body["id"]).user).to eq(user)
+          run_test! do
+            expect(json_body["title"]).to eq("Sunny flat")
+            expect(json_body["status"]).to eq("available")
+            expect(json_body).to include("seller_id" => user.id, "contact_name" => "Jane",
+                                         "contact_email" => "jane@example.com", "contact_phone" => nil)
+            expect(Property.find(json_body["id"]).seller).to eq(user)
+          end
+        end
+
+        context "with contact details of your own choosing" do
+          let(:body) do
+            { property: valid_attributes.merge(contact_name: "Jane's agent", contact_email: nil,
+                                               contact_phone: "0412 345 678") }
+          end
+
+          run_test! do
+            expect(json_body).to include("contact_name" => "Jane's agent", "contact_email" => nil,
+                                         "contact_phone" => "0412 345 678")
+          end
+        end
+
+        context "trying to set someone else as the seller" do
+          let(:other) { User.create!(email: "other@example.com", name: "Other", password: "password123") }
+          let(:body) { { property: valid_attributes.merge(seller_id: other.id) } }
+
+          run_test! { expect(json_body["seller_id"]).to eq(user.id) }
         end
       end
 
       response "422", "validation failed" do
         schema "$ref" => "#/components/schemas/validation_error"
 
-        let(:body) { { property: valid_attributes.merge(price: -1, property_type: "castle", title: "") } }
+        context "with bad listing fields" do
+          let(:body) { { property: valid_attributes.merge(price: -1, property_type: "castle", title: "") } }
 
-        run_test! { expect(json_body["error"]["details"].keys).to include("price", "property_type", "title") }
+          run_test! { expect(json_body["error"]["details"].keys).to include("price", "property_type", "title") }
+        end
+
+        context "with no way to contact the seller" do
+          let(:body) { { property: valid_attributes.merge(contact_email: nil, contact_phone: nil) } }
+
+          run_test! do
+            expect(json_body["error"]["details"]).to eq("contact_email" => [ "or phone number is required" ])
+          end
+        end
       end
 
       response "400", "the body has no property object, or a field is a list or an object" do
@@ -293,6 +329,7 @@ RSpec.describe "Properties", type: :request do
             expect(json_body.keys).to match_array(%w[
               id title description price discount_price rooms property_type listing_type status
               address suburb_or_city latitude longitude created_at updated_at images cover_image_url map_url
+              seller_id contact_name contact_email contact_phone
             ])
             expect(json_body["map_url"]).to start_with("https://www.google.com/maps/search/?api=1&query=-37.8236%2C")
             expect(json_body["images"].map { |image| image["url"] }).to eq(%w[ https://example.com/1.jpg https://example.com/2.jpg ])
@@ -378,9 +415,19 @@ RSpec.describe "Properties", type: :request do
         let(:Authorization) { bearer_for(User.create!(email: "other@example.com", name: "Other", password: "password123")) }
         let(:body) { { property: { price: 1 } } }
 
-        run_test! do
-          expect(json_body["error"]["code"]).to eq("forbidden")
-          expect(property.reload.price).to eq(900_000)
+        context "it belongs to someone else" do
+          run_test! do
+            expect(json_body["error"]["code"]).to eq("forbidden")
+            expect(property.reload.price).to eq(900_000)
+          end
+        end
+
+        context "it has no seller account (e.g. an agency listing)" do
+          let(:Authorization) { bearer_for(listing_owner) }
+
+          before { property.update!(seller: nil) }
+
+          run_test! { expect(property.reload.price).to eq(900_000) }
         end
       end
 
