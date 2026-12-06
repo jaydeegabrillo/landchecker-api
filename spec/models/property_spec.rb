@@ -1,8 +1,11 @@
 require "rails_helper"
 
 RSpec.describe Property, type: :model do
+  let(:owner) { User.create!(email: "owner@example.com", name: "Owner", password: "password123") }
+
   def build_property(**attributes)
     Property.new({
+      user: owner,
       title: "Renovated family home",
       description: "Three bedrooms close to schools.",
       price: 850_000,
@@ -21,7 +24,13 @@ RSpec.describe Property, type: :model do
     expect(property.status).to eq("available")
   end
 
-  %i[ title price rooms property_type listing_type address suburb_or_city ].each do |field|
+  it "is deleted along with its owner's account" do
+    build_property.save!
+
+    expect { owner.destroy! }.to change(Property, :count).by(-1)
+  end
+
+  %i[ user title price rooms property_type listing_type address suburb_or_city ].each do |field|
     it "requires #{field}" do
       property = build_property(field => nil)
 

@@ -10,7 +10,7 @@ class WatchlistItemsController < ApplicationController
   end
 
   def index
-    items, meta = paginate(current_user.watchlist_items.includes(:property).order(created_at: :desc, id: :desc))
+    items, meta = paginate(current_user.watchlist_items.includes(property: :images).order(created_at: :desc, id: :desc))
 
     render json: { data: items.map { |item| item_json(item) }, meta: meta }
   end

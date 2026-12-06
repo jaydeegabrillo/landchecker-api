@@ -25,6 +25,8 @@ RSpec.describe "Properties", type: :request do
       parameter name: :min_price, in: :query, required: false, schema: { type: :number }
       parameter name: :max_price, in: :query, required: false, schema: { type: :number }
       parameter name: :min_rooms, in: :query, required: false, schema: { type: :integer }
+      parameter name: :rooms, in: :query, required: false, schema: { type: :integer },
+                description: "Same as min_rooms (the name the web app uses in its URL)"
       parameter name: :max_rooms, in: :query, required: false, schema: { type: :integer }
       parameter name: :sort, in: :query, required: false,
                 schema: { type: :string, enum: %w[ newest price_asc price_desc ], default: "newest" }
@@ -92,6 +94,12 @@ RSpec.describe "Properties", type: :request do
           let(:max_rooms) { 3 }
 
           run_test! { expect(ids).to eq([ hawthorn_townhouse.id ]) }
+        end
+
+        context "with rooms, the web app's name for min_rooms" do
+          let(:rooms) { 4 }
+
+          run_test! { expect(ids).to eq([ richmond_house.id ]) }
         end
 
         context "sorting by price, cheapest first" do
@@ -164,6 +172,79 @@ RSpec.describe "Properties", type: :request do
         run_test! { expect(json_body["error"]["code"]).to eq("invalid_token") }
       end
     end
+
+    post "Create a listing" do
+      tags "Properties"
+      description "Creates a listing owned by you. Only you can edit or delete it."
+      consumes "application/json"
+      produces "application/json"
+      security [ { bearerAuth: [] } ]
+      parameter name: :body, in: :body, required: true, schema: {
+        type: :object,
+        required: %w[ property ],
+        properties: {
+          property: {
+            "$ref" => "#/components/schemas/property_input",
+            required: %w[ title price rooms property_type listing_type address suburb_or_city ]
+          }
+        }
+      }
+
+      let(:user) { User.create!(email: "jane@example.com", name: "Jane", password: "password123") }
+      let(:Authorization) { bearer_for(user) }
+      let(:valid_attributes) do
+        { title: "Sunny flat", price: 600, rooms: 2, property_type: "apartment", listing_type: "rent",
+          address: "5 Lane St", suburb_or_city: "Carlton", latitude: -37.8, longitude: 144.96 }
+      end
+
+      response "201", "created" do
+        schema "$ref" => "#/components/schemas/property"
+
+        let(:body) { { property: valid_attributes } }
+
+        run_test! do
+          expect(json_body["title"]).to eq("Sunny flat")
+          expect(json_body["status"]).to eq("available")
+          expect(Property.find(json_body["id"]).user).to eq(user)
+        end
+      end
+
+      response "422", "validation failed" do
+        schema "$ref" => "#/components/schemas/validation_error"
+
+        let(:body) { { property: valid_attributes.merge(price: -1, property_type: "castle", title: "") } }
+
+        run_test! { expect(json_body["error"]["details"].keys).to include("price", "property_type", "title") }
+      end
+
+      response "400", "the body has no property object, or a field is a list or an object" do
+        schema "$ref" => "#/components/schemas/error"
+
+        context "with an empty body" do
+          let(:body) { {} }
+
+          run_test! { expect(json_body["error"]["code"]).to eq("bad_request") }
+        end
+
+        context "with a list as the price next to valid fields" do
+          let(:body) { { property: valid_attributes.merge(price: [ 1, 2 ]) } }
+
+          run_test! do
+            expect(json_body["error"]["message"]).to include("price")
+            expect(Property.count).to eq(0)
+          end
+        end
+      end
+
+      response "401", "not logged in" do
+        schema "$ref" => "#/components/schemas/error"
+
+        let(:Authorization) { nil }
+        let(:body) { { property: valid_attributes } }
+
+        run_test! { expect(json_body["error"]["code"]).to eq("unauthenticated") }
+      end
+    end
   end
 
   path "/properties/{id}" do
@@ -181,13 +262,30 @@ RSpec.describe "Properties", type: :request do
         let(:property) { create_property(latitude: -37.8236, longitude: 144.998) }
         let(:id) { property.id }
 
-        run_test! do
-          expect(json_body["id"]).to eq(property.id)
-          expect(json_body["latitude"]).to eq(-37.8236)
-          expect(json_body.keys).to match_array(%w[
-            id title description price discount_price rooms property_type listing_type status
-            address suburb_or_city latitude longitude created_at updated_at
-          ])
+        context "with images" do
+          before do
+            property.images.create!(url: "https://example.com/2.jpg", position: 1, alt_text: "Kitchen")
+            property.images.create!(url: "https://example.com/1.jpg", position: 0, alt_text: "Front")
+          end
+
+          run_test! do
+            expect(json_body["id"]).to eq(property.id)
+            expect(json_body["latitude"]).to eq(-37.8236)
+            expect(json_body.keys).to match_array(%w[
+              id title description price discount_price rooms property_type listing_type status
+              address suburb_or_city latitude longitude created_at updated_at images cover_image_url
+            ])
+            expect(json_body["images"].map { |image| image["url"] }).to eq(%w[ https://example.com/1.jpg https://example.com/2.jpg ])
+            expect(json_body["images"].first.keys).to match_array(%w[ id url alt_text position ])
+            expect(json_body["cover_image_url"]).to eq("https://example.com/1.jpg")
+          end
+        end
+
+        context "without images" do
+          run_test! do
+            expect(json_body["images"]).to eq([])
+            expect(json_body["cover_image_url"]).to eq(PropertyImage::PLACEHOLDER_URL)
+          end
         end
       end
 
@@ -198,6 +296,149 @@ RSpec.describe "Properties", type: :request do
 
         run_test! { expect(json_body["error"]["code"]).to eq("not_found") }
       end
+    end
+
+    patch "Update a listing" do
+      tags "Properties"
+      description "Updates your own listing; send only the fields to change. Changes to price, discount_price " \
+                  "or status are pushed to every open websocket on `PropertyUpdatesChannel`."
+      consumes "application/json"
+      produces "application/json"
+      security [ { bearerAuth: [] } ]
+      parameter name: :body, in: :body, required: true, schema: {
+        type: :object, required: %w[ property ],
+        properties: { property: { "$ref" => "#/components/schemas/property_input" } }
+      }
+
+      let(:property) { create_property(price: 900_000) }
+      let(:id) { property.id }
+      let(:Authorization) { bearer_for(listing_owner) }
+
+      response "200", "updated" do
+        schema "$ref" => "#/components/schemas/property"
+
+        context "changing the price and status" do
+          let(:body) { { property: { discount_price: 850_000, status: "under_offer" } } }
+
+          run_test! do
+            expect(json_body["discount_price"]).to eq(850_000.0)
+            expect(property.reload.status).to eq("under_offer")
+          end
+        end
+
+        context "removing the discount with null" do
+          before { property.update!(discount_price: 800_000) }
+
+          let(:body) { { property: { discount_price: nil } } }
+
+          run_test! { expect(property.reload.discount_price).to be_nil }
+        end
+      end
+
+      response "422", "validation failed" do
+        schema "$ref" => "#/components/schemas/validation_error"
+
+        let(:body) { { property: { discount_price: 950_000 } } }
+
+        run_test! { expect(json_body["error"]["details"].keys).to eq([ "discount_price" ]) }
+      end
+
+      response "403", "the listing is not yours" do
+        schema "$ref" => "#/components/schemas/error"
+
+        let(:Authorization) { bearer_for(User.create!(email: "other@example.com", name: "Other", password: "password123")) }
+        let(:body) { { property: { price: 1 } } }
+
+        run_test! do
+          expect(json_body["error"]["code"]).to eq("forbidden")
+          expect(property.reload.price).to eq(900_000)
+        end
+      end
+
+      response "404", "no such property" do
+        schema "$ref" => "#/components/schemas/error"
+
+        let(:id) { 999_999 }
+        let(:body) { { property: { price: 1 } } }
+
+        run_test! { expect(json_body["error"]["code"]).to eq("not_found") }
+      end
+
+      response "401", "not logged in" do
+        schema "$ref" => "#/components/schemas/error"
+
+        let(:Authorization) { nil }
+        let(:body) { { property: { price: 1 } } }
+
+        run_test! { expect(json_body["error"]["code"]).to eq("unauthenticated") }
+      end
+    end
+
+    delete "Delete a listing" do
+      tags "Properties"
+      description "Deletes your own listing. It also disappears from everyone's watchlist."
+      security [ { bearerAuth: [] } ]
+
+      let(:property) { create_property }
+      let(:id) { property.id }
+      let(:Authorization) { bearer_for(listing_owner) }
+
+      response "204", "deleted" do
+        before do
+          User.create!(email: "fan@example.com", name: "Fan", password: "password123").watchlist_items.create!(property: property)
+        end
+
+        run_test! do
+          expect(Property.exists?(property.id)).to be(false)
+          expect(WatchlistItem.count).to eq(0)
+        end
+      end
+
+      response "403", "the listing is not yours" do
+        schema "$ref" => "#/components/schemas/error"
+
+        let(:Authorization) { bearer_for(User.create!(email: "other@example.com", name: "Other", password: "password123")) }
+
+        run_test! { expect(Property.exists?(property.id)).to be(true) }
+      end
+
+      response "404", "no such property" do
+        schema "$ref" => "#/components/schemas/error"
+
+        let(:id) { 999_999 }
+
+        run_test! { expect(json_body["error"]["code"]).to eq("not_found") }
+      end
+
+      response "401", "not logged in" do
+        schema "$ref" => "#/components/schemas/error"
+
+        let(:Authorization) { nil }
+
+        run_test! { expect(json_body["error"]["code"]).to eq("unauthenticated") }
+      end
+    end
+  end
+
+  describe "live updates" do
+    let(:property) { create_property(price: 900_000, status: "available") }
+    let(:headers) { auth_headers_for(listing_owner).merge("CONTENT_TYPE" => "application/json") }
+
+    def update(attributes)
+      patch "/properties/#{property.id}", params: { property: attributes }.to_json, headers: headers
+    end
+
+    it "broadcasts only the changed price, discount or status, in the web app's PropertyUpdate shape" do
+      expect { update(discount_price: 850_000, status: "under_offer", title: "New title") }
+        .to have_broadcasted_to("property_updates").with { |message|
+          expect(message.keys).to match_array(%w[ id discount_price status changed_at ])
+          expect(message).to include("id" => property.id, "discount_price" => 850_000.0, "status" => "under_offer")
+          expect(Time.iso8601(message["changed_at"])).to be_within(1.minute).of(Time.current)
+        }
+    end
+
+    it "broadcasts nothing when only other fields change" do
+      expect { update(title: "New title") }.not_to have_broadcasted_to("property_updates")
     end
   end
 end

@@ -45,9 +45,17 @@ RSpec.configure do |config|
           reference. Connect to `ws://localhost:3000/cable?token=<JWT>` with the token from
           `POST /login`. Browsers cannot set headers on a WebSocket, so the token goes in the
           query string; other clients may send an `Authorization: Bearer` header instead.
-          An invalid, expired or revoked token is rejected.
+          An invalid, expired or revoked token is rejected. Visitors who are not logged in
+          connect without a token and can use the public channel only.
 
-          After connecting, subscribe to your private stream by sending:
+          ### `PropertyUpdatesChannel` (public)
+          Subscribe with `{"command":"subscribe","identifier":"{\"channel\":\"PropertyUpdatesChannel\"}"}`.
+          When a listing's price, discount or status changes, everyone gets
+          `{"id":5,"discount_price":720.0,"status":"under_offer","changed_at":"<ISO time>"}`
+          with only the fields that changed (`price`, `discount_price`, `status`).
+
+          ### `UserChannel` (logged in)
+          Subscribe to your private stream by sending:
 
           `{"command":"subscribe","identifier":"{\"channel\":\"UserChannel\"}"}`
 
@@ -82,10 +90,18 @@ RSpec.configure do |config|
           property: {
             type: :object,
             required: %w[ id title description price discount_price rooms property_type listing_type status
-                          address suburb_or_city latitude longitude created_at updated_at ],
+                          address suburb_or_city latitude longitude created_at updated_at images cover_image_url ],
             properties: {
               id: { type: :integer },
               title: { type: :string },
+              images: {
+                type: :array, description: 'Photos in display order (may be empty)',
+                items: { '$ref' => '#/components/schemas/property_image' }
+              },
+              cover_image_url: {
+                type: :string, format: :uri,
+                description: 'The first photo, or a placeholder image when there are none: always safe to show'
+              },
               description: { type: :string, nullable: true },
               price: { type: :number, description: 'Sale price, or weekly rent for rentals' },
               discount_price: { type: :number, nullable: true, description: 'Lower price when discounted' },
@@ -103,6 +119,35 @@ RSpec.configure do |config|
                 type: :integer, nullable: true,
                 description: 'Only present when logged in: your watchlist item for this property, or null if not saved'
               }
+            }
+          },
+          property_image: {
+            type: :object,
+            required: %w[ id url alt_text position ],
+            properties: {
+              id: { type: :integer },
+              url: { type: :string, format: :uri },
+              alt_text: { type: :string, nullable: true, description: 'Describes the photo for screen readers' },
+              position: { type: :integer, description: 'Display order, starting at 0 (the cover)' }
+            }
+          },
+          property_input: {
+            type: :object,
+            description: 'Fields you can set on a listing. On update, send only the fields to change.',
+            properties: {
+              title: { type: :string },
+              description: { type: :string, nullable: true },
+              price: { type: :number, minimum: 0 },
+              discount_price: { type: :number, nullable: true, description: 'Must be below price; null removes it' },
+              rooms: { type: :integer, minimum: 0 },
+              property_type: { type: :string, enum: %w[ house apartment townhouse unit land ] },
+              listing_type: { type: :string, enum: %w[ sale rent ] },
+              status: { type: :string, enum: %w[ available under_offer sold leased ], default: 'available',
+                        description: 'sold only for a sale, leased only for a rental' },
+              address: { type: :string },
+              suburb_or_city: { type: :string },
+              latitude: { type: :number, nullable: true, minimum: -90, maximum: 90 },
+              longitude: { type: :number, nullable: true, minimum: -180, maximum: 180 }
             }
           },
           page_meta: {

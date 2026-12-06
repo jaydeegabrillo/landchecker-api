@@ -28,9 +28,17 @@ info:
     reference. Connect to `ws://localhost:3000/cable?token=<JWT>` with the token from
     `POST /login`. Browsers cannot set headers on a WebSocket, so the token goes in the
     query string; other clients may send an `Authorization: Bearer` header instead.
-    An invalid, expired or revoked token is rejected.
+    An invalid, expired or revoked token is rejected. Visitors who are not logged in
+    connect without a token and can use the public channel only.
 
-    After connecting, subscribe to your private stream by sending:
+    ### `PropertyUpdatesChannel` (public)
+    Subscribe with `{"command":"subscribe","identifier":"{\"channel\":\"PropertyUpdatesChannel\"}"}`.
+    When a listing's price, discount or status changes, everyone gets
+    `{"id":5,"discount_price":720.0,"status":"under_offer","changed_at":"<ISO time>"}`
+    with only the fields that changed (`price`, `discount_price`, `status`).
+
+    ### `UserChannel` (logged in)
+    Subscribe to your private stream by sending:
 
     `{"command":"subscribe","identifier":"{\"channel\":\"UserChannel\"}"}`
 
@@ -145,6 +153,12 @@ paths:
         required: false
         schema:
           type: integer
+      - name: rooms
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: Same as min_rooms (the name the web app uses in its URL)
       - name: max_rooms
         in: query
         required: false
@@ -194,6 +208,59 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/error"
+    post:
+      summary: Create a listing
+      tags:
+      - Properties
+      description: Creates a listing owned by you. Only you can edit or delete it.
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/property"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/validation_error"
+        '400':
+          description: the body has no property object, or a field is a list or an
+            object
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: not logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - property
+              properties:
+                property:
+                  "$ref": "#/components/schemas/property_input"
+                  required:
+                  - title
+                  - price
+                  - rooms
+                  - property_type
+                  - listing_type
+                  - address
+                  - suburb_or_city
+        required: true
   "/properties/{id}":
     parameters:
     - name: id
@@ -222,6 +289,73 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/error"
+    patch:
+      summary: Update a listing
+      tags:
+      - Properties
+      description: Updates your own listing; send only the fields to change. Changes
+        to price, discount_price or status are pushed to every open websocket on `PropertyUpdatesChannel`.
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/property"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/validation_error"
+        '403':
+          description: the listing is not yours
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '404':
+          description: no such property
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: not logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - property
+              properties:
+                property:
+                  "$ref": "#/components/schemas/property_input"
+        required: true
+    delete:
+      summary: Delete a listing
+      tags:
+      - Properties
+      description: Deletes your own listing. It also disappears from everyone's watchlist.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: deleted
+        '403':
+          description: the listing is not yours
+        '404':
+          description: no such property
+        '401':
+          description: not logged in
   "/login":
     post:
       summary: Log in
@@ -635,11 +769,23 @@ components:
       - longitude
       - created_at
       - updated_at
+      - images
+      - cover_image_url
       properties:
         id:
           type: integer
         title:
           type: string
+        images:
+          type: array
+          description: Photos in display order (may be empty)
+          items:
+            "$ref": "#/components/schemas/property_image"
+        cover_image_url:
+          type: string
+          format: uri
+          description: 'The first photo, or a placeholder image when there are none:
+            always safe to show'
         description:
           type: string
           nullable: true
@@ -693,6 +839,82 @@ components:
           nullable: true
           description: 'Only present when logged in: your watchlist item for this
             property, or null if not saved'
+    property_image:
+      type: object
+      required:
+      - id
+      - url
+      - alt_text
+      - position
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+          nullable: true
+          description: Describes the photo for screen readers
+        position:
+          type: integer
+          description: Display order, starting at 0 (the cover)
+    property_input:
+      type: object
+      description: Fields you can set on a listing. On update, send only the fields
+        to change.
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+          minimum: 0
+        discount_price:
+          type: number
+          nullable: true
+          description: Must be below price; null removes it
+        rooms:
+          type: integer
+          minimum: 0
+        property_type:
+          type: string
+          enum:
+          - house
+          - apartment
+          - townhouse
+          - unit
+          - land
+        listing_type:
+          type: string
+          enum:
+          - sale
+          - rent
+        status:
+          type: string
+          enum:
+          - available
+          - under_offer
+          - sold
+          - leased
+          default: available
+          description: sold only for a sale, leased only for a rental
+        address:
+          type: string
+        suburb_or_city:
+          type: string
+        latitude:
+          type: number
+          nullable: true
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          nullable: true
+          minimum: -180
+          maximum: 180
     page_meta:
       type: object
       required:

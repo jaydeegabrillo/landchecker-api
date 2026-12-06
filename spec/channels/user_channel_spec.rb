@@ -17,6 +17,13 @@ RSpec.describe UserChannel, type: :channel do
       .to have_broadcasted_to(user).from_channel(UserChannel).with("hello" => "world")
   end
 
+  it "rejects an anonymous visitor" do
+    stub_connection current_user: nil
+    subscribe
+
+    expect(subscription).to be_rejected
+  end
+
   it "does not stream another person's messages" do
     other = User.create!(email: "other@example.com", name: "Other", password: "password123")
     subscribe

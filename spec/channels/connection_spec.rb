@@ -16,8 +16,10 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
     expect(connection.current_user).to eq(user)
   end
 
-  it "rejects a connection without a token" do
-    expect { connect }.to have_rejected_connection
+  it "accepts a visitor without a token as anonymous, for public listing updates" do
+    connect
+
+    expect(connection.current_user).to be_nil
   end
 
   it "rejects a garbage token" do

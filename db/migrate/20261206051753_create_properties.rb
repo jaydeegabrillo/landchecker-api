@@ -4,6 +4,9 @@ class CreateProperties < ActiveRecord::Migration[8.1]
     enable_extension "pg_trgm"
 
     create_table :properties do |t|
+      # The person who listed it; only they can edit or delete it. Deleting the
+      # account deletes their listings.
+      t.references :user, null: false, foreign_key: { on_delete: :cascade }
       t.string :title, null: false
       t.text :description
       t.decimal :price, precision: 12, scale: 2, null: false

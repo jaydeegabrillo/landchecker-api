@@ -4,7 +4,9 @@ class Property < ApplicationRecord
   enum :listing_type, %w[ sale rent ].index_by(&:itself), validate: true
   enum :status, %w[ available under_offer sold leased ].index_by(&:itself), validate: true
 
+  belongs_to :user # the owner: only they can edit or delete the listing
   has_many :watchlist_items, dependent: :delete_all
+  has_many :images, -> { order(:position, :id) }, class_name: "PropertyImage", dependent: :delete_all, inverse_of: :property
 
   validates :title, :address, :suburb_or_city, presence: true
   validates :price, presence: true, numericality: { greater_than_or_equal_to: 0 }
@@ -22,9 +24,16 @@ class Property < ApplicationRecord
 
   # The JSON clients get. Money and coordinates are numbers, not strings.
   # Pass watchlist_item_id: (an id or nil) for a logged-in person; leave it out otherwise.
+  # The first image, or a placeholder when there are none.
+  def cover_image_url
+    images.first&.url || PropertyImage::PLACEHOLDER_URL
+  end
+
   def api_json(watchlist_item_id: :omit)
     json = slice(API_ATTRIBUTES)
     NUMBER_ATTRIBUTES.each { |name| json[name] = self[name]&.to_f }
+    json["images"] = images.map(&:api_json)
+    json["cover_image_url"] = cover_image_url
     json["watchlist_item_id"] = watchlist_item_id unless watchlist_item_id == :omit
     json
   end

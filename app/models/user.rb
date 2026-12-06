@@ -3,6 +3,7 @@ class User < ApplicationRecord
 
   has_secure_password
 
+  has_many :properties, dependent: :destroy # their listings, and everyone's saves of them
   has_many :watchlist_items, dependent: :delete_all
   has_many :watchlisted_properties, through: :watchlist_items, source: :property
 

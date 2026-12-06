@@ -24,6 +24,7 @@ class PropertySearch
     scope = scope.where("#{EFFECTIVE_PRICE} >= ?", number(:min_price)) if present?(:min_price)
     scope = scope.where("#{EFFECTIVE_PRICE} <= ?", number(:max_price)) if present?(:max_price)
     scope = scope.where(rooms: whole_number(:min_rooms)..) if present?(:min_rooms)
+    scope = scope.where(rooms: whole_number(:rooms)..) if present?(:rooms) # the web app's name for min_rooms
     scope = scope.where(rooms: ..whole_number(:max_rooms)) if present?(:max_rooms)
     scope.order(Arel.sql(sort_order))
   end

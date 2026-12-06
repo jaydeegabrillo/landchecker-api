@@ -19,7 +19,9 @@ Rails.application.routes.draw do
   post "login" => "sessions#create"
   delete "logout" => "sessions#destroy"
 
-  resources :properties, only: %i[ index show ]
+  # Only PATCH is routed for update (no PUT), so every route is in Swagger.
+  resources :properties, only: %i[ index show create destroy ]
+  patch "properties/:id" => "properties#update"
   resources :watchlist_items, only: %i[ index create destroy ]
 
   # Defines the root path route ("/")

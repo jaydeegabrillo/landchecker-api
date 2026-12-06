@@ -1,6 +1,11 @@
 module PropertyHelpers
+  def listing_owner
+    @listing_owner ||= User.create!(email: "agent@example.com", name: "Agent", password: "password123")
+  end
+
   def create_property(**attributes)
     Property.create!({
+      user: listing_owner,
       title: "Family home",
       description: "A nice place.",
       price: 800_000,

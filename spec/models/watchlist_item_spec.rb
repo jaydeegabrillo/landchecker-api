@@ -2,8 +2,9 @@ require "rails_helper"
 
 RSpec.describe WatchlistItem, type: :model do
   let(:user) { User.create!(email: "jane@example.com", name: "Jane", password: "password123") }
+  let(:other_owner) { User.create!(email: "agent@example.com", name: "Agent", password: "password123") }
   let(:property) do
-    Property.create!(title: "Flat", price: 500, rooms: 1, property_type: "apartment",
+    Property.create!(user: other_owner, title: "Flat", price: 500, rooms: 1, property_type: "apartment",
                      listing_type: "rent", address: "1 Lane", suburb_or_city: "Fitzroy")
   end
 

@@ -6,6 +6,10 @@ module ApplicationCable
   #
   # The token is only checked when the socket opens; an open socket stays open
   # after its token expires.
+  #
+  # No token at all is allowed: the visitor is anonymous (current_user nil) and
+  # can only use public channels (PropertyUpdatesChannel). A token that is sent
+  # but invalid, expired or revoked is still rejected.
   class Connection < ActionCable::Connection::Base
     # Keep this the only identifier: ActionCable can only disconnect a
     # connection when given all of its identifiers.
@@ -24,6 +28,8 @@ module ApplicationCable
 
     private
       def authenticated_user
+        return nil if token.blank?
+
         AuthToken.authenticate(token).user
       rescue AuthToken::Error
         reject_unauthorized_connection
