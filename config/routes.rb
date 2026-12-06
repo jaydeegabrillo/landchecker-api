@@ -12,6 +12,13 @@ Rails.application.routes.draw do
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
 
+  # Only PATCH is routed for update (no PUT), so every route is in Swagger.
+  resources :users, only: %i[ create show destroy ]
+  patch "users/:id" => "users#update"
+
+  post "login" => "sessions#create"
+  delete "logout" => "sessions#destroy"
+
   # Defines the root path route ("/")
   # root "posts#index"
 end

@@ -28,5 +28,9 @@ module App
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # Errors outside a controller action (unknown route, bad JSON, crashes) also
+    # use the standard JSON error shape.
+    config.exceptions_app = ->(env) { ErrorsController.action(:show).call(env) }
   end
 end

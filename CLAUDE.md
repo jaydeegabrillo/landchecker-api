@@ -22,6 +22,19 @@ How to document an endpoint:
 
 Swagger UI is at http://localhost:3000/api-docs (development and test only).
 
+## Backend requirements
+
+These are the owner's standing requirements for this API. Check new work
+against all of them:
+
+- RESTful API design
+- PostgreSQL database with proper schema design
+- Proper indexing on searchable fields
+- Authentication system (JWT or sessions): JWT is built, see `AuthToken`
+- ActionCable for WebSocket connections
+- Error handling and validation (one JSON error shape, see `ErrorRendering`)
+- RSpec tests for critical paths
+
 ## Working here
 
 - Everything runs through Docker: `docker compose run --rm web <command>`.
