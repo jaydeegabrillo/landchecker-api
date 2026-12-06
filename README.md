@@ -1,24 +1,102 @@
-# README
+# landchecker-api
 
-This README would normally document whatever steps are necessary to get the
-application up and running.
+The JSON API behind Landchecker: property listings (sale and rent), user accounts and watchlists, with live updates over WebSockets. The frontend, `landchecker-web`, calls it directly from the browser.
 
-Things you may want to cover:
+**Stack:** Rails 8.1 (API only), Ruby 3.3, PostgreSQL 17, JWT auth, ActionCable, RSpec, Swagger (rswag).
 
-* Ruby version
+## Prerequisites
 
-* System dependencies
+Docker with Compose. You don't need Ruby or Postgres installed.
 
-* Configuration
+## Initial setup
 
-* Database creation
+From the `landchecker-api` folder:
 
-* Database initialization
+```bash
+docker compose up --build -d   # build and start the API and the database
+./scripts/migrate.sh           # create the databases and tables
+./scripts/seed.sh              # load the sample data
+```
 
-* How to run the test suite
+On Windows PowerShell, use `.\scripts\migrate.ps1` and `.\scripts\seed.ps1`.
 
-* Services (job queues, cache servers, search engines, etc.)
+That's it:
 
-* Deployment instructions
+- API: http://localhost:3000
+- Swagger docs: http://localhost:3000/api-docs
+- Health check: http://localhost:3000/up
 
-* ...
+Stop it with `docker compose down`. Add `-v` to delete the database too.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `scripts/migrate.sh` / `migrate.ps1` | Starts the database, runs pending migrations (`db:prepare` creates the databases first if they don't exist), restarts the API and prints the migration status. |
+| `scripts/seed.sh` / `seed.ps1` | Loads the sample data from `db/seeds/`. Running it again creates no duplicates, and it only runs in development. |
+
+The `.sh` scripts also work inside the container (`docker compose exec web bash`).
+
+Run migrations again after pulling changes that add files to `db/migrate/`.
+
+## Sample data
+
+The seeds create 24 listings around Melbourne (most with photos) and two accounts, both using the password `password123`:
+
+| Email | Who |
+| --- | --- |
+| `jane@example.com` | A buyer with 3 saved properties |
+| `john@example.com` | The agent who owns most of the listings |
+
+## Configuration
+
+Environment variables. Defaults are set in `docker-compose.yaml`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DB_HOST` | `db` | Postgres host |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | `landchecker-user` / `landchecker` | Database login |
+| `CORS_ORIGINS` | `http://localhost:5173` | Browser origins allowed to call the API, comma separated |
+
+From your machine, Postgres is on port **5433**. The databases are `landchecker_development` and `app_test`.
+
+## API overview
+
+All endpoints are documented and can be tried out in Swagger.
+
+| Endpoint | Auth | Notes |
+| --- | --- | --- |
+| `POST /users` | – | Sign up. Returns the user; log in to get a token. |
+| `POST /login`, `DELETE /logout` | – / token | Logging out revokes the token. |
+| `GET/PATCH/DELETE /users/:id` | token | Your own account only. |
+| `GET /properties` | optional | Search. Filters: `listing_type`, `property_type`, `min_rooms`, `min_price`, `max_price`, `q`, `suburb`. Also `sort` (`newest`, `price_asc`, `price_desc`), `page` and `per_page` (max 100). |
+| `GET /properties/:id` | optional | One listing with its photos. |
+| `POST/PATCH/DELETE /properties/:id` | token | The listing's owner only. |
+| `GET/POST /watchlist_items`, `DELETE /watchlist_items/:id` | token | Your saved properties. |
+
+- **Auth:** send `Authorization: Bearer <token>`. Tokens last 24 hours, and changing your password signs out your other devices. Login and sign-up are rate-limited and return 429 with a `Retry-After` header.
+- **Lists** return `{ "data": [...], "meta": { "page", "per_page", "total", "total_pages" } }`.
+- **Errors** always have the same shape: `{ "error": { "code", "message", "details"? } }`. `details` lists the problem with each field on a 422.
+
+## WebSockets (ActionCable)
+
+Connect to `ws://localhost:3000/cable`, adding `?token=<jwt>` to the address when logged in.
+
+| Channel | Who | Sends |
+| --- | --- | --- |
+| `PropertyUpdatesChannel` | anyone | Changes to a listing's price, discount or status |
+| `UserChannel` | logged in | Watchlist additions and removals, and a forced logout (logout elsewhere, password change, account deleted) |
+
+## Tests and checks
+
+```bash
+docker compose run --rm web bundle exec rspec    # tests
+docker compose run --rm web bin/rubocop          # lint
+docker compose run --rm web bin/ci               # full local pipeline
+```
+
+After adding or changing an endpoint, update its request spec in `spec/requests/`, then regenerate the Swagger file:
+
+```bash
+docker compose run --rm web bundle exec rake rswag:specs:swaggerize
+```
