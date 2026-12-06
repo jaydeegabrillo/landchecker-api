@@ -96,4 +96,25 @@ RSpec.describe Property, type: :model do
 
     expect { property.destroy! }.to change(WatchlistItem, :count).by(-1)
   end
+
+  describe "#map_url" do
+    it "pins the exact spot when the listing has coordinates" do
+      property = build_property(latitude: -37.8236, longitude: 144.998)
+
+      expect(property.map_url).to eq("https://www.google.com/maps/search/?api=1&query=-37.8236%2C144.998")
+      expect(property.api_json["map_url"]).to eq(property.map_url)
+    end
+
+    it "searches the address when coordinates are missing" do
+      property = build_property(address: "14 Lennox St", suburb_or_city: "Richmond")
+
+      expect(property.map_url).to eq("https://www.google.com/maps/search/?api=1&query=14+Lennox+St%2C+Richmond")
+    end
+
+    it "searches the address when only one coordinate is set" do
+      property = build_property(latitude: -37.8236, address: "1 A St", suburb_or_city: "Fitzroy")
+
+      expect(property.map_url).to eq("https://www.google.com/maps/search/?api=1&query=1+A+St%2C+Fitzroy")
+    end
+  end
 end
