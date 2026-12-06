@@ -6,6 +6,7 @@
 return unless Rails.env.development?
 
 # Order matters: listings need their owners, the watchlist needs listings.
-%w[ users properties watchlist ].each do |name|
+# bulk_properties adds thousands of generated listings (see that file for how many).
+%w[ users properties bulk_properties watchlist ].each do |name|
   load Rails.root.join("db/seeds/#{name}.rb")
 end
