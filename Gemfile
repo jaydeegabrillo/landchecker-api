@@ -23,6 +23,9 @@ gem "solid_cache"
 gem "solid_queue"
 gem "solid_cable"
 
+# Redis client: Rails.cache uses Redis when REDIS_URL is set (see config/environments)
+gem "redis", "~> 5.4"
+
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 

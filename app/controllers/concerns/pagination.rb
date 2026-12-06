@@ -6,13 +6,20 @@ module Pagination
 
   private
     def paginate(relation)
-      page = whole_number_param(:page, default: 1, range: 1..)
-      per_page = whole_number_param(:per_page, default: DEFAULT_PER_PAGE, range: 1..MAX_PER_PAGE)
+      page, per_page = page_params
       total = relation.count
 
       records = relation.offset((page - 1) * per_page).limit(per_page)
       meta = { page: page, per_page: per_page, total: total, total_pages: (total.to_f / per_page).ceil }
       [ records, meta ]
+    end
+
+    # [page, per_page] from the query string, checked.
+    def page_params
+      [
+        whole_number_param(:page, default: 1, range: 1..),
+        whole_number_param(:per_page, default: DEFAULT_PER_PAGE, range: 1..MAX_PER_PAGE)
+      ]
     end
 
     # A whole number from the query string, or BadRequest naming the parameter.

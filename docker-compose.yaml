@@ -14,6 +14,15 @@ services:
       timeout: 5s
       retries: 5
 
+  # Rails.cache: cached listing searches and rate-limit counters.
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   web:
     build: .
     ports:
@@ -25,8 +34,11 @@ services:
       DB_HOST: db
       POSTGRES_USER: landchecker-user
       POSTGRES_PASSWORD: landchecker
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:

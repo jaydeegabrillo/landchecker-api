@@ -8,7 +8,9 @@ RSpec.describe "Properties", type: :request do
       tags "Properties"
       description "Public. Lists properties, newest first by default, 20 per page. All filters are optional " \
                   "and combine with AND. Prices use the discounted price when there is one. If you send a valid " \
-                  "token, each property also carries `watchlist_item_id` (null when not saved); an invalid token is 401."
+                  "token, each property also carries `watchlist_item_id` (null when not saved); an invalid token is 401. " \
+                  "Answers are cached (Redis) until any listing changes, and carry an ETag: send it back in " \
+                  "If-None-Match to get 304 Not Modified when nothing changed."
       produces "application/json"
       security [ {}, { bearerAuth: [] } ]
 
@@ -33,6 +35,8 @@ RSpec.describe "Properties", type: :request do
       parameter name: :page, in: :query, required: false, schema: { type: :integer, minimum: 1, default: 1 }
       parameter name: :per_page, in: :query, required: false,
                 schema: { type: :integer, minimum: 1, maximum: 100, default: 20 }
+      parameter name: "If-None-Match", in: :header, required: false, schema: { type: :string },
+                description: "The ETag of an earlier answer to the same request"
 
       response "200", "a page of properties" do
         schema "$ref" => "#/components/schemas/property_page"
@@ -146,6 +150,17 @@ RSpec.describe "Properties", type: :request do
         end
       end
 
+      response "304", "not modified: nothing changed since the ETag was given" do
+        # The parameter `status` needs a value here: after a request, RSpec's own
+        # `status` method returns the HTTP status, which rswag would send.
+        let(:status) { "available" }
+        let(:url) { "/properties?status=available" }
+        before { get url; @etag = response.headers["ETag"] }
+        let(:"If-None-Match") { @etag }
+
+        run_test! { expect(response.body).to be_empty }
+      end
+
       response "400", "a filter value is not valid" do
         schema "$ref" => "#/components/schemas/error"
 
@@ -252,9 +267,13 @@ RSpec.describe "Properties", type: :request do
 
     get "Show a listing" do
       tags "Properties"
-      description "Public. One property. With a valid token it also carries `watchlist_item_id`."
+      description "Public. One property. With a valid token it also carries `watchlist_item_id`. " \
+                  "Answers are cached (Redis) until any listing changes, and carry an ETag: send it back in " \
+                  "If-None-Match to get 304 Not Modified when nothing changed."
       produces "application/json"
       security [ {}, { bearerAuth: [] } ]
+      parameter name: "If-None-Match", in: :header, required: false, schema: { type: :string },
+                description: "The ETag of an earlier answer to the same request"
 
       response "200", "the property" do
         schema "$ref" => "#/components/schemas/property"
@@ -287,6 +306,15 @@ RSpec.describe "Properties", type: :request do
             expect(json_body["cover_image_url"]).to eq(PropertyImage::PLACEHOLDER_URL)
           end
         end
+      end
+
+      response "304", "not modified: nothing changed since the ETag was given" do
+        let(:id) { create_property.id }
+        let(:url) { "/properties/#{id}" }
+        before { get url; @etag = response.headers["ETag"] }
+        let(:"If-None-Match") { @etag }
+
+        run_test! { expect(response.body).to be_empty }
       end
 
       response "404", "no such property" do

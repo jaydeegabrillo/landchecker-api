@@ -2,7 +2,7 @@
 
 The JSON API behind Landchecker: property listings (sale and rent), user accounts and watchlists, with live updates over WebSockets. The frontend, `landchecker-web`, calls it directly from the browser.
 
-**Stack:** Rails 8.1 (API only), Ruby 3.3, PostgreSQL 17, JWT auth, ActionCable, RSpec, Swagger (rswag).
+**Stack:** Rails 8.1 (API only), Ruby 3.3, PostgreSQL 17, Redis 7 (cache), JWT auth, ActionCable, RSpec, Swagger (rswag).
 
 ## Prerequisites
 
@@ -57,6 +57,7 @@ Environment variables. Defaults are set in `docker-compose.yaml`.
 | `DB_HOST` | `db` | Postgres host |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | `landchecker-user` / `landchecker` | Database login |
 | `CORS_ORIGINS` | `http://localhost:5173` | Browser origins allowed to call the API, comma separated |
+| `REDIS_URL` | `redis://redis:6379/0` | Cache for listing searches and rate-limit counters. Without it: memory in development, the database (Solid Cache) in production |
 
 From your machine, Postgres is on port **5433**. The databases are `landchecker_development` and `app_test`.
 
@@ -76,6 +77,7 @@ All endpoints are documented and can be tried out in Swagger.
 
 - **Auth:** send `Authorization: Bearer <token>`. Tokens last 24 hours, and changing your password signs out your other devices. Login and sign-up are rate-limited and return 429 with a `Retry-After` header.
 - **Lists** return `{ "data": [...], "meta": { "page", "per_page", "total", "total_pages" } }`.
+- **Caching:** `GET /properties` and `GET /properties/:id` answers are kept in Redis for 10 minutes, per search and page. Any change to a listing or its photos clears them all at once, so a price change shows straight away. Responses carry an `ETag`: send it back as `If-None-Match` and an unchanged answer is a `304 Not Modified`.
 - **Errors** always have the same shape: `{ "error": { "code", "message", "details"? } }`. `details` lists the problem with each field on a 422.
 
 ## WebSockets (ActionCable)

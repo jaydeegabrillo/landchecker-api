@@ -97,10 +97,12 @@ paths:
       summary: Search listings
       tags:
       - Properties
-      description: Public. Lists properties, newest first by default, 20 per page.
+      description: 'Public. Lists properties, newest first by default, 20 per page.
         All filters are optional and combine with AND. Prices use the discounted price
         when there is one. If you send a valid token, each property also carries `watchlist_item_id`
-        (null when not saved); an invalid token is 401.
+        (null when not saved); an invalid token is 401. Answers are cached (Redis)
+        until any listing changes, and carry an ETag: send it back in If-None-Match
+        to get 304 Not Modified when nothing changed.'
       security:
       - {}
       - bearerAuth: []
@@ -189,6 +191,12 @@ paths:
           minimum: 1
           maximum: 100
           default: 20
+      - name: If-None-Match
+        in: header
+        required: false
+        schema:
+          type: string
+        description: The ETag of an earlier answer to the same request
       responses:
         '200':
           description: a page of properties
@@ -196,6 +204,8 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/property_page"
+        '304':
+          description: 'not modified: nothing changed since the ETag was given'
         '400':
           description: a filter value is not valid
           content:
@@ -272,10 +282,19 @@ paths:
       summary: Show a listing
       tags:
       - Properties
-      description: Public. One property. With a valid token it also carries `watchlist_item_id`.
+      description: 'Public. One property. With a valid token it also carries `watchlist_item_id`.
+        Answers are cached (Redis) until any listing changes, and carry an ETag: send
+        it back in If-None-Match to get 304 Not Modified when nothing changed.'
       security:
       - {}
       - bearerAuth: []
+      parameters:
+      - name: If-None-Match
+        in: header
+        required: false
+        schema:
+          type: string
+        description: The ETag of an earlier answer to the same request
       responses:
         '200':
           description: the property
@@ -283,6 +302,8 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/property"
+        '304':
+          description: 'not modified: nothing changed since the ETag was given'
         '404':
           description: no such property
           content:

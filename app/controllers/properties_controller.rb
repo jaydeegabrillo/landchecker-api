@@ -17,17 +17,27 @@ class PropertiesController < ApplicationController
   before_action :reject_lists_and_objects, only: %i[ create update ]
   before_action :set_owned_property, only: %i[ update destroy ]
 
+  # Answers come from PropertyCache when this search and page were asked for
+  # since the last listing change. Rails adds an ETag, so a client that sends
+  # it back (If-None-Match) gets 304 Not Modified when nothing changed.
   def index
-    properties, meta = paginate(PropertySearch.new(params).relation.includes(:images))
-    saved = saved_item_ids(properties)
+    search = PropertySearch.new(params)
+    relation = search.relation # checks the filters: a bad one is a 400, never cached
+    page, per_page = page_params
 
-    render json: { data: properties.map { |property| property_json(property, saved) }, meta: meta }
+    page_json = PropertyCache.fetch("search", search.cache_key, page, per_page) do
+      properties, meta = paginate(relation.includes(:images))
+      { "data" => properties.map(&:api_json), "meta" => meta }
+    end
+
+    render json: page_json.merge("data" => with_saved(page_json["data"]))
   end
 
   def show
-    property = Property.find(params[:id])
+    id = params[:id].to_i
+    json = PropertyCache.fetch("listing", id) { Property.includes(:images).find(id).api_json }
 
-    render json: property_json(property, saved_item_ids([ property ]))
+    render json: with_saved([ json ]).first
   end
 
   def create
@@ -83,6 +93,15 @@ class PropertiesController < ApplicationController
       return {} unless logged_in?
 
       current_user.watchlist_items.where(property_id: properties.map(&:id)).pluck(:property_id, :id).to_h
+    end
+
+    # Cached listing JSON plus this person's saved hearts (one query), or as is
+    # for someone not logged in.
+    def with_saved(listings)
+      return listings unless logged_in?
+
+      saved = current_user.watchlist_items.where(property_id: listings.map { |l| l["id"] }).pluck(:property_id, :id).to_h
+      listings.map { |listing| listing.merge("watchlist_item_id" => saved[listing["id"]]) }
     end
 
     def property_json(property, saved)

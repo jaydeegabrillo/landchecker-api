@@ -10,6 +10,8 @@ class PropertySearch
     "price_desc" => "#{EFFECTIVE_PRICE} DESC, properties.id DESC"
   }.freeze
   MAX_TEXT_LENGTH = 100
+  # Every query parameter that changes the results (paging aside).
+  FILTERS = %i[ q suburb listing_type property_type status min_price max_price min_rooms rooms max_rooms sort ].freeze
 
   def initialize(params)
     @params = params
@@ -27,6 +29,13 @@ class PropertySearch
     scope = scope.where(rooms: whole_number(:rooms)..) if present?(:rooms) # the web app's name for min_rooms
     scope = scope.where(rooms: ..whole_number(:max_rooms)) if present?(:max_rooms)
     scope.order(Arel.sql(sort_order))
+  end
+
+  # The filters as sent, in a fixed order, for naming a cached answer:
+  # the same search always gives the same key. Call relation first, which
+  # checks every value.
+  def cache_key
+    FILTERS.filter_map { |name| "#{name}=#{params[name].to_s.strip}" if present?(name) }.join("&")
   end
 
   private

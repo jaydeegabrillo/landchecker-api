@@ -11,6 +11,8 @@ class PropertyImage < ApplicationRecord
   validates :alt_text, length: { maximum: 255 }
   validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
+  after_commit { PropertyCache.expire! } # the photos are part of the cached listing
+
   def api_json
     slice("id", "url", "alt_text", "position")
   end

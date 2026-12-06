@@ -17,6 +17,9 @@ class Property < ApplicationRecord
   validate :discount_below_price
   validate :status_matches_listing_type
 
+  # Cached search results and listings must never show an old version.
+  after_commit { PropertyCache.expire! }
+
   API_ATTRIBUTES = %w[
     id title description rooms property_type listing_type status address suburb_or_city created_at updated_at
   ].freeze

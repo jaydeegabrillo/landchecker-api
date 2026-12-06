@@ -44,7 +44,8 @@ Rails.application.configure do
   config.active_support.report_deprecations = false
 
   # Replace the default in-process memory cache store with a durable alternative.
-  config.cache_store = :solid_cache_store
+  # Redis when REDIS_URL is set (shared by every server, fast); otherwise the database.
+  config.cache_store = ENV["REDIS_URL"].present? ? [ :redis_cache_store, { url: ENV["REDIS_URL"] } ] : :solid_cache_store
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
   config.active_job.queue_adapter = :solid_queue
