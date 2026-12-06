@@ -7,7 +7,19 @@ module ErrorRendering
   # Raised when a signed-in person asks for something that is not theirs (403).
   class Forbidden < StandardError; end
 
+  # Raised for a query parameter with a value we cannot use (400). The message is
+  # shown to the client, so it names the parameter and never echoes the value.
+  class BadRequest < StandardError; end
+
   included do
+    rescue_from BadRequest do |error|
+      render_error status: :bad_request, code: "bad_request", message: error.message
+    end
+
+    rescue_from ActiveRecord::RecordNotFound do
+      render_error status: :not_found, code: "not_found", message: "Not found"
+    end
+
     rescue_from ActionController::ParameterMissing do |error|
       render_error status: :bad_request, code: "bad_request",
                    message: "Missing or invalid parameter: #{error.param}"

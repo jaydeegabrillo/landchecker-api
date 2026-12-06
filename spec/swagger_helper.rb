@@ -51,7 +51,12 @@ RSpec.configure do |config|
 
           `{"command":"subscribe","identifier":"{\"channel\":\"UserChannel\"}"}`
 
-          `UserChannel` carries messages addressed to the logged-in person. Logging out,
+          `UserChannel` carries messages addressed to the logged-in person:
+
+          - `{"type":"watchlist_item_added","watchlist_item":{...}}` (same shape as `POST /watchlist_items` returns)
+          - `{"type":"watchlist_item_removed","id":<item id>,"property_id":<property id>}`
+
+          Use them to keep other open tabs and devices in sync. Logging out,
           changing the password or deleting the account closes that person's open sockets. The token is only checked
           when a socket opens, so a socket stays open after its token expires; reconnect to
           check it again.
@@ -72,6 +77,67 @@ RSpec.configure do |config|
               name: { type: :string },
               created_at: { type: :string, format: 'date-time' },
               updated_at: { type: :string, format: 'date-time' }
+            }
+          },
+          property: {
+            type: :object,
+            required: %w[ id title description price discount_price rooms property_type listing_type status
+                          address suburb_or_city latitude longitude created_at updated_at ],
+            properties: {
+              id: { type: :integer },
+              title: { type: :string },
+              description: { type: :string, nullable: true },
+              price: { type: :number, description: 'Sale price, or weekly rent for rentals' },
+              discount_price: { type: :number, nullable: true, description: 'Lower price when discounted' },
+              rooms: { type: :integer },
+              property_type: { type: :string, enum: %w[ house apartment townhouse unit land ] },
+              listing_type: { type: :string, enum: %w[ sale rent ] },
+              status: { type: :string, enum: %w[ available under_offer sold leased ] },
+              address: { type: :string },
+              suburb_or_city: { type: :string },
+              latitude: { type: :number, nullable: true },
+              longitude: { type: :number, nullable: true },
+              created_at: { type: :string, format: 'date-time' },
+              updated_at: { type: :string, format: 'date-time' },
+              watchlist_item_id: {
+                type: :integer, nullable: true,
+                description: 'Only present when logged in: your watchlist item for this property, or null if not saved'
+              }
+            }
+          },
+          page_meta: {
+            type: :object,
+            required: %w[ page per_page total total_pages ],
+            properties: {
+              page: { type: :integer },
+              per_page: { type: :integer },
+              total: { type: :integer, description: 'Matching records across all pages' },
+              total_pages: { type: :integer }
+            }
+          },
+          property_page: {
+            type: :object,
+            required: %w[ data meta ],
+            properties: {
+              data: { type: :array, items: { '$ref' => '#/components/schemas/property' } },
+              meta: { '$ref' => '#/components/schemas/page_meta' }
+            }
+          },
+          watchlist_item: {
+            type: :object,
+            required: %w[ id created_at property ],
+            properties: {
+              id: { type: :integer },
+              created_at: { type: :string, format: 'date-time', description: 'When it was saved' },
+              property: { '$ref' => '#/components/schemas/property' }
+            }
+          },
+          watchlist_page: {
+            type: :object,
+            required: %w[ data meta ],
+            properties: {
+              data: { type: :array, items: { '$ref' => '#/components/schemas/watchlist_item' } },
+              meta: { '$ref' => '#/components/schemas/page_meta' }
             }
           },
           login_response: {

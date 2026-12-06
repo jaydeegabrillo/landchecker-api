@@ -2,10 +2,10 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: landchecker-user
+      POSTGRES_PASSWORD: landchecker
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
@@ -23,8 +23,8 @@ services:
       - bundle_cache:/usr/local/bundle
     environment:
       DB_HOST: db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: landchecker-user
+      POSTGRES_PASSWORD: landchecker
     depends_on:
       db:
         condition: service_healthy

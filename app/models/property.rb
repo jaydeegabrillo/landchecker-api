@@ -1,0 +1,44 @@
+class Property < ApplicationRecord
+  # Stored as plain strings; the database only accepts these values too.
+  enum :property_type, %w[ house apartment townhouse unit land ].index_by(&:itself), validate: true
+  enum :listing_type, %w[ sale rent ].index_by(&:itself), validate: true
+  enum :status, %w[ available under_offer sold leased ].index_by(&:itself), validate: true
+
+  has_many :watchlist_items, dependent: :delete_all
+
+  validates :title, :address, :suburb_or_city, presence: true
+  validates :price, presence: true, numericality: { greater_than_or_equal_to: 0 }
+  validates :discount_price, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :rooms, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :latitude, numericality: { in: -90..90 }, allow_nil: true
+  validates :longitude, numericality: { in: -180..180 }, allow_nil: true
+  validate :discount_below_price
+  validate :status_matches_listing_type
+
+  API_ATTRIBUTES = %w[
+    id title description rooms property_type listing_type status address suburb_or_city created_at updated_at
+  ].freeze
+  NUMBER_ATTRIBUTES = %w[ price discount_price latitude longitude ].freeze
+
+  # The JSON clients get. Money and coordinates are numbers, not strings.
+  # Pass watchlist_item_id: (an id or nil) for a logged-in person; leave it out otherwise.
+  def api_json(watchlist_item_id: :omit)
+    json = slice(API_ATTRIBUTES)
+    NUMBER_ATTRIBUTES.each { |name| json[name] = self[name]&.to_f }
+    json["watchlist_item_id"] = watchlist_item_id unless watchlist_item_id == :omit
+    json
+  end
+
+  private
+    def discount_below_price
+      return if discount_price.nil? || price.nil?
+
+      errors.add(:discount_price, "must be less than the price") if discount_price >= price
+    end
+
+    # A sale can end as sold, a rental as leased, not the other way round.
+    def status_matches_listing_type
+      errors.add(:status, "can only be sold for a sale") if sold? && !sale?
+      errors.add(:status, "can only be leased for a rental") if leased? && !rent?
+    end
+end

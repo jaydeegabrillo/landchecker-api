@@ -19,6 +19,9 @@ Rails.application.routes.draw do
   post "login" => "sessions#create"
   delete "logout" => "sessions#destroy"
 
+  resources :properties, only: %i[ index show ]
+  resources :watchlist_items, only: %i[ index create destroy ]
+
   # Defines the root path route ("/")
   # root "posts#index"
 end
