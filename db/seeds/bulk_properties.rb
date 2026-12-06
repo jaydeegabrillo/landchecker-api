@@ -2,7 +2,7 @@
 # ones in properties.rb, so search, filters, paging and infinite scroll have
 # real volume to work with.
 #
-# How many: 5,000 by default. Change it with SEED_PROPERTIES, e.g.
+# How many: 20,000 by default. Change it with SEED_PROPERTIES, e.g.
 #   docker compose run --rm -e SEED_PROPERTIES=20000 web bin/rails db:seed
 # (0 skips this file.)
 #
@@ -15,7 +15,7 @@
 Object.send(:remove_const, :BulkPropertySeeds) if defined?(BulkPropertySeeds)
 
 module BulkPropertySeeds
-  DEFAULT_COUNT = 5_000
+  DEFAULT_COUNT = 20_000
   BATCH = 1_000
 
   # name, latitude, longitude

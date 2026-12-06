@@ -41,12 +41,12 @@ Run migrations again after pulling changes that add files to `db/migrate/`.
 
 ## Sample data
 
-The seeds create 24 hand-written listings around Melbourne plus **5,000 generated ones** (42 suburbs, all types, sale and rent, most with photos), and two accounts, both using the password `password123`. Seeding takes under a minute.
+The seeds create 24 hand-written listings around Melbourne plus **20,000 generated ones** (42 suburbs, all types, sale and rent, most with photos), and two accounts, both using the password `password123`. Seeding takes a few minutes.
 
 For a different amount of generated listings, set `SEED_PROPERTIES` (`0` skips them). Re-running adds only what is missing:
 
 ```bash
-docker compose run --rm -e SEED_PROPERTIES=20000 web bin/rails db:seed
+docker compose run --rm -e SEED_PROPERTIES=50000 web bin/rails db:seed
 ```
 
 Accounts:
