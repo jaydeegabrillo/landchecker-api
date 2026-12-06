@@ -1,0 +1,1061 @@
+---
+openapi: 3.0.1
+info:
+  title: Landchecker API
+  version: v1
+  description: |
+    JSON API for Landchecker.
+
+    ## Authentication
+    Sign up with `POST /users`, log in with `POST /login`, then send the token on every
+    other request as `Authorization: Bearer <token>` (use the **Authorize** button above).
+    Tokens last 24 hours. `DELETE /logout` revokes the token immediately. Changing the
+    password signs the account out on every device: all earlier tokens stop working,
+    including the one used for the change, so log in again with the new password.
+
+    ## Errors
+    Every error has the same shape: `{ "error": { "code", "message", "details" } }`.
+    `details` is only present for 422 and maps each invalid field to its messages.
+
+    ## Rate limits
+    `POST /login` allows 10 attempts per IP address and 5 per email within 3 minutes, and
+    `POST /users` allows 10 sign-ups per IP address per hour. Beyond that you get `429` with
+    code `rate_limited` and a `Retry-After` header (the most seconds you may have to wait).
+    No other endpoint is limited.
+
+    ## WebSocket (`/cable`)
+    Real-time messages use ActionCable. OpenAPI cannot describe WebSockets, so this is the
+    reference. Connect to `ws://localhost:3000/cable?token=<JWT>` with the token from
+    `POST /login`. Browsers cannot set headers on a WebSocket, so the token goes in the
+    query string; other clients may send an `Authorization: Bearer` header instead.
+    An invalid, expired or revoked token is rejected. Visitors who are not logged in
+    connect without a token and can use the public channel only.
+
+    ### `PropertyUpdatesChannel` (public)
+    Subscribe with `{"command":"subscribe","identifier":"{\"channel\":\"PropertyUpdatesChannel\"}"}`.
+    When a listing's price, discount or status changes, everyone gets
+    `{"id":5,"discount_price":720.0,"status":"under_offer","changed_at":"<ISO time>"}`
+    with only the fields that changed (`price`, `discount_price`, `status`).
+
+    ### `UserChannel` (logged in)
+    Subscribe to your private stream by sending:
+
+    `{"command":"subscribe","identifier":"{\"channel\":\"UserChannel\"}"}`
+
+    `UserChannel` carries messages addressed to the logged-in person:
+
+    - `{"type":"watchlist_item_added","watchlist_item":{...}}` (same shape as `POST /watchlist_items` returns)
+    - `{"type":"watchlist_item_removed","id":<item id>,"property_id":<property id>}`
+
+    Use them to keep other open tabs and devices in sync. Logging out,
+    changing the password or deleting the account closes that person's open sockets. The token is only checked
+    when a socket opens, so a socket stays open after its token expires; reconnect to
+    check it again.
+paths:
+  "/up":
+    get:
+      summary: Health check
+      tags:
+      - Health
+      responses:
+        '200':
+          description: app is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - timestamp
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - up
+                  timestamp:
+                    type: string
+                    format: date-time
+        '500':
+          description: app is down
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - timestamp
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - down
+                  timestamp:
+                    type: string
+                    format: date-time
+  "/properties":
+    get:
+      summary: Search listings
+      tags:
+      - Properties
+      description: 'Public. Lists properties, newest first by default, 20 per page.
+        All filters are optional and combine with AND. Prices use the discounted price
+        when there is one. If you send a valid token, each property also carries `watchlist_item_id`
+        (null when not saved); an invalid token is 401. Answers are cached (Redis)
+        until any listing changes, and carry an ETag: send it back in If-None-Match
+        to get 304 Not Modified when nothing changed.'
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+        description: Words to find in the title, address or suburb (partial words
+          work)
+      - name: suburb
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+        description: Suburb or city contains this text
+      - name: listing_type
+        in: query
+        required: false
+        schema:
+          type: string
+        description: sale or rent; several allowed, comma separated
+      - name: property_type
+        in: query
+        required: false
+        schema:
+          type: string
+        description: house, apartment, townhouse, unit, land; comma separated
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+        description: available, under_offer, sold, leased; comma separated
+      - name: min_price
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: max_price
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: min_rooms
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: rooms
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: Same as min_rooms (the name the web app uses in its URL)
+      - name: max_rooms
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - newest
+          - price_asc
+          - price_desc
+          default: newest
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: If-None-Match
+        in: header
+        required: false
+        schema:
+          type: string
+        description: The ETag of an earlier answer to the same request
+      responses:
+        '200':
+          description: a page of properties
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/property_page"
+        '304':
+          description: 'not modified: nothing changed since the ETag was given'
+        '400':
+          description: a filter value is not valid
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: a token was sent but it is invalid
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+    post:
+      summary: Create a listing
+      tags:
+      - Properties
+      description: Creates a listing owned by you. Only you can edit or delete it.
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/property"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/validation_error"
+        '400':
+          description: the body has no property object, or a field is a list or an
+            object
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: not logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - property
+              properties:
+                property:
+                  "$ref": "#/components/schemas/property_input"
+                  required:
+                  - title
+                  - price
+                  - rooms
+                  - property_type
+                  - listing_type
+                  - address
+                  - suburb_or_city
+        required: true
+  "/properties/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      summary: Show a listing
+      tags:
+      - Properties
+      description: 'Public. One property. With a valid token it also carries `watchlist_item_id`.
+        Answers are cached (Redis) until any listing changes, and carry an ETag: send
+        it back in If-None-Match to get 304 Not Modified when nothing changed.'
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - name: If-None-Match
+        in: header
+        required: false
+        schema:
+          type: string
+        description: The ETag of an earlier answer to the same request
+      responses:
+        '200':
+          description: the property
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/property"
+        '304':
+          description: 'not modified: nothing changed since the ETag was given'
+        '404':
+          description: no such property
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+    patch:
+      summary: Update a listing
+      tags:
+      - Properties
+      description: Updates your own listing; send only the fields to change. Changes
+        to price, discount_price or status are pushed to every open websocket on `PropertyUpdatesChannel`.
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/property"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/validation_error"
+        '403':
+          description: the listing is not yours
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '404':
+          description: no such property
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: not logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - property
+              properties:
+                property:
+                  "$ref": "#/components/schemas/property_input"
+        required: true
+    delete:
+      summary: Delete a listing
+      tags:
+      - Properties
+      description: Deletes your own listing. It also disappears from everyone's watchlist.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: deleted
+        '403':
+          description: the listing is not yours
+        '404':
+          description: no such property
+        '401':
+          description: not logged in
+  "/login":
+    post:
+      summary: Log in
+      tags:
+      - Sessions
+      description: 'Exchanges an email and password for a JWT valid for 24 hours.
+        Send it on later requests as `Authorization: Bearer <token>`. Rate limited:
+        after 10 attempts from one IP address, or 5 for one email, within 3 minutes,
+        further attempts get 429 until the window is over.'
+      parameters: []
+      responses:
+        '200':
+          description: logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/login_response"
+        '401':
+          description: wrong email or password
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '400':
+          description: the email or password is missing, empty or not a string
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '429':
+          description: too many attempts; wait before trying again
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: At most this many seconds until you may try again
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: jane@example.com
+                password:
+                  type: string
+                  format: password
+        required: true
+  "/logout":
+    delete:
+      summary: Log out
+      tags:
+      - Sessions
+      description: Revokes the token used for this request; it stops working immediately.
+        Other tokens of the same person keep working.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: logged out
+        '401':
+          description: the token is missing, invalid or already logged out
+  "/users":
+    post:
+      summary: Sign up
+      tags:
+      - Users
+      description: 'Creates an account. Public: no token needed. It does not log the
+        person in; call POST /login next. Rate limited: 10 sign-ups per hour from
+        one IP address, then 429.'
+      parameters: []
+      responses:
+        '201':
+          description: account created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/user"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/validation_error"
+        '400':
+          description: the body is missing the user object, or a field is not a string
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '429':
+          description: too many sign-ups from this IP address; wait before trying
+            again
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: At most this many seconds until you may try again
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - user
+              properties:
+                user:
+                  type: object
+                  required:
+                  - email
+                  - name
+                  - password
+                  properties:
+                    email:
+                      type: string
+                      format: email
+                      example: jane@example.com
+                    name:
+                      type: string
+                      maxLength: 100
+                      example: Jane Doe
+                    password:
+                      type: string
+                      format: password
+                      minLength: 8
+                      maxLength: 72
+        required: true
+  "/users/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Your own user id
+      schema:
+        type: integer
+    get:
+      summary: Show a user
+      tags:
+      - Users
+      description: Returns your own account. Any other id is 403, whether or not it
+        exists.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: the user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/user"
+        '401':
+          description: the token is missing, invalid, expired or revoked
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '403':
+          description: the id is not yours
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+    patch:
+      summary: Update a user
+      tags:
+      - Users
+      description: 'Updates your own name, email and/or password. Send only the fields
+        to change. Every field must be a string (otherwise 400). Changing the password
+        signs you out on every device, including the token used for this request:
+        log in again with the new password.'
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/user"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/validation_error"
+        '400':
+          description: the body has no user object, or a field is not a string
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '403':
+          description: the id is not yours
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: the token is missing, invalid, expired or revoked
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - user
+              properties:
+                user:
+                  type: object
+                  properties:
+                    email:
+                      type: string
+                      format: email
+                    name:
+                      type: string
+                      maxLength: 100
+                    password:
+                      type: string
+                      format: password
+                      minLength: 8
+                      maxLength: 72
+        required: true
+    delete:
+      summary: Delete a user
+      tags:
+      - Users
+      description: Deletes your own account. Its token stops working and its open
+        websockets are closed.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: deleted
+        '403':
+          description: the id is not yours
+        '401':
+          description: the token is missing, invalid, expired or revoked
+  "/watchlist_items":
+    get:
+      summary: List my watchlist
+      tags:
+      - Watchlist
+      description: Your saved properties, most recently saved first, 20 per page.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: my saved properties
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/watchlist_page"
+        '401':
+          description: not logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+    post:
+      summary: Save a property
+      tags:
+      - Watchlist
+      description: Adds a property to your watchlist. Your open websockets get a `watchlist_item_added`
+        message.
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '201':
+          description: saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/watchlist_item"
+        '422':
+          description: already saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/validation_error"
+        '404':
+          description: no such property
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '400':
+          description: property_id is missing
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: not logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - property_id
+              properties:
+                property_id:
+                  type: integer
+        required: true
+  "/watchlist_items/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    delete:
+      summary: Remove a saved property
+      tags:
+      - Watchlist
+      description: Removes one of your watchlist items. Someone else's item is 404,
+        as if it did not exist. Your open websockets get a `watchlist_item_removed`
+        message.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: removed
+        '404':
+          description: not found or not yours
+        '401':
+          description: not logged in
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    user:
+      type: object
+      required:
+      - id
+      - email
+      - name
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    property:
+      type: object
+      required:
+      - id
+      - title
+      - description
+      - price
+      - discount_price
+      - rooms
+      - property_type
+      - listing_type
+      - status
+      - address
+      - suburb_or_city
+      - latitude
+      - longitude
+      - created_at
+      - updated_at
+      - images
+      - cover_image_url
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        images:
+          type: array
+          description: Photos in display order (may be empty)
+          items:
+            "$ref": "#/components/schemas/property_image"
+        cover_image_url:
+          type: string
+          format: uri
+          description: 'The first photo, or a placeholder image when there are none:
+            always safe to show'
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+          description: Sale price, or weekly rent for rentals
+        discount_price:
+          type: number
+          nullable: true
+          description: Lower price when discounted
+        rooms:
+          type: integer
+        property_type:
+          type: string
+          enum:
+          - house
+          - apartment
+          - townhouse
+          - unit
+          - land
+        listing_type:
+          type: string
+          enum:
+          - sale
+          - rent
+        status:
+          type: string
+          enum:
+          - available
+          - under_offer
+          - sold
+          - leased
+        address:
+          type: string
+        suburb_or_city:
+          type: string
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        watchlist_item_id:
+          type: integer
+          nullable: true
+          description: 'Only present when logged in: your watchlist item for this
+            property, or null if not saved'
+    property_image:
+      type: object
+      required:
+      - id
+      - url
+      - alt_text
+      - position
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+          nullable: true
+          description: Describes the photo for screen readers
+        position:
+          type: integer
+          description: Display order, starting at 0 (the cover)
+    property_input:
+      type: object
+      description: Fields you can set on a listing. On update, send only the fields
+        to change.
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+          minimum: 0
+        discount_price:
+          type: number
+          nullable: true
+          description: Must be below price; null removes it
+        rooms:
+          type: integer
+          minimum: 0
+        property_type:
+          type: string
+          enum:
+          - house
+          - apartment
+          - townhouse
+          - unit
+          - land
+        listing_type:
+          type: string
+          enum:
+          - sale
+          - rent
+        status:
+          type: string
+          enum:
+          - available
+          - under_offer
+          - sold
+          - leased
+          default: available
+          description: sold only for a sale, leased only for a rental
+        address:
+          type: string
+        suburb_or_city:
+          type: string
+        latitude:
+          type: number
+          nullable: true
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          nullable: true
+          minimum: -180
+          maximum: 180
+    page_meta:
+      type: object
+      required:
+      - page
+      - per_page
+      - total
+      - total_pages
+      properties:
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+          description: Matching records across all pages
+        total_pages:
+          type: integer
+    property_page:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/property"
+        meta:
+          "$ref": "#/components/schemas/page_meta"
+    watchlist_item:
+      type: object
+      required:
+      - id
+      - created_at
+      - property
+      properties:
+        id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+          description: When it was saved
+        property:
+          "$ref": "#/components/schemas/property"
+    watchlist_page:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/watchlist_item"
+        meta:
+          "$ref": "#/components/schemas/page_meta"
+    login_response:
+      type: object
+      required:
+      - token
+      - token_type
+      - expires_at
+      - user
+      properties:
+        token:
+          type: string
+          description: 'JWT; send as "Authorization: Bearer <token>"'
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_at:
+          type: string
+          format: date-time
+        user:
+          "$ref": "#/components/schemas/user"
+    error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+              example: bad_request
+            message:
+              type: string
+    validation_error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - details
+          properties:
+            code:
+              type: string
+              enum:
+              - validation_failed
+            message:
+              type: string
+            details:
+              type: object
+              description: Each invalid field mapped to its error messages
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+              example:
+                email:
+                - has already been taken
+servers:
+- url: http://localhost:3000
+  description: Local development
