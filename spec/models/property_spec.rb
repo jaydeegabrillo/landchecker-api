@@ -5,7 +5,9 @@ RSpec.describe Property, type: :model do
 
   def build_property(**attributes)
     Property.new({
-      user: owner,
+      seller: owner,
+      contact_name: "Owner",
+      contact_email: "owner@example.com",
       title: "Renovated family home",
       description: "Three bedrooms close to schools.",
       price: 850_000,
@@ -24,13 +26,60 @@ RSpec.describe Property, type: :model do
     expect(property.status).to eq("available")
   end
 
-  it "is deleted along with its owner's account" do
+  it "is deleted along with its seller's account" do
     build_property.save!
 
     expect { owner.destroy! }.to change(Property, :count).by(-1)
   end
 
-  %i[ user title price rooms property_type listing_type address suburb_or_city ].each do |field|
+  it "belongs to its seller, who sees it among their listings" do
+    property = build_property.tap(&:save!)
+
+    expect(property.seller).to eq(owner)
+    expect(owner.listings).to eq([ property ])
+  end
+
+  it "does not need a seller account (e.g. an agency listing), only contact details" do
+    property = build_property(seller: nil, contact_name: "Harbour & Co Realty", contact_email: nil,
+                              contact_phone: "03 9000 1234")
+
+    expect(property).to be_valid
+  end
+
+  describe "contact details" do
+    it "requires a contact name" do
+      property = build_property(contact_name: " ")
+
+      expect(property).not_to be_valid
+      expect(property.errors[:contact_name]).to include("can't be blank")
+    end
+
+    it "requires an email or a phone number" do
+      property = build_property(contact_email: nil, contact_phone: nil)
+
+      expect(property).not_to be_valid
+      expect(property.errors[:contact_email]).to include("or phone number is required")
+    end
+
+    it "accepts a phone number on its own" do
+      expect(build_property(contact_email: nil, contact_phone: "+61 412 345 678")).to be_valid
+    end
+
+    it "rejects a malformed email or phone number" do
+      expect(build_property(contact_email: "not-an-email").tap(&:validate).errors[:contact_email]).to be_present
+      expect(build_property(contact_phone: "call me").tap(&:validate).errors[:contact_phone]).to be_present
+      expect(build_property(contact_phone: "12").tap(&:validate).errors[:contact_phone]).to be_present
+    end
+
+    it "trims the values, lowercases the email and stores blanks as nothing" do
+      property = build_property(contact_name: "  Sam  ", contact_email: " Sam@Example.COM ", contact_phone: " ")
+
+      expect([ property.contact_name, property.contact_email, property.contact_phone ])
+        .to eq([ "Sam", "sam@example.com", nil ])
+    end
+  end
+
+  %i[ title price rooms property_type listing_type address suburb_or_city ].each do |field|
     it "requires #{field}" do
       property = build_property(field => nil)
 
@@ -86,6 +135,19 @@ RSpec.describe Property, type: :model do
 
     it "rejects an unknown listing type" do
       expect { property.update_column(:listing_type, "castle") }.to raise_error(ActiveRecord::StatementInvalid)
+    end
+
+    it "requires a contact name" do
+      expect { property.update_column(:contact_name, nil) }.to raise_error(ActiveRecord::StatementInvalid)
+    end
+
+    it "requires a contact email or phone" do
+      expect { property.update_columns(contact_email: nil, contact_phone: nil) }
+        .to raise_error(ActiveRecord::StatementInvalid)
+    end
+
+    it "allows a listing with no seller" do
+      expect { property.update_column(:seller_id, nil) }.not_to raise_error
     end
   end
 

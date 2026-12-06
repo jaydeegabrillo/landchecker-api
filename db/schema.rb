@@ -10,13 +10,13 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_062057) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
 
   create_table "properties", force: :cascade do |t|
-    t.bigint "user_id", null: false
+    t.bigint "seller_id"
     t.string "title", null: false
     t.text "description"
     t.decimal "price", precision: 12, scale: 2, null: false
@@ -31,6 +31,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_062057) do
     t.decimal "longitude", precision: 10, scale: 7
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "contact_name", null: false
+    t.string "contact_email"
+    t.string "contact_phone"
     t.index "COALESCE(discount_price, price)", name: "index_properties_on_effective_price"
     t.index "listing_type, status, COALESCE(discount_price, price)", name: "index_properties_on_listing_type_status_effective_price"
     t.index ["address"], name: "index_properties_on_address", opclass: :gin_trgm_ops, using: :gin
@@ -38,9 +41,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_062057) do
     t.index ["latitude", "longitude"], name: "index_properties_on_latitude_and_longitude"
     t.index ["property_type"], name: "index_properties_on_property_type"
     t.index ["rooms"], name: "index_properties_on_rooms"
+    t.index ["seller_id", "created_at"], name: "index_properties_on_seller_id_and_created_at"
     t.index ["suburb_or_city"], name: "index_properties_on_suburb_or_city", opclass: :gin_trgm_ops, using: :gin
     t.index ["title"], name: "index_properties_on_title", opclass: :gin_trgm_ops, using: :gin
-    t.index ["user_id"], name: "index_properties_on_user_id"
+    t.check_constraint "contact_email IS NOT NULL OR contact_phone IS NOT NULL", name: "properties_contact_email_or_phone"
     t.check_constraint "discount_price IS NULL OR discount_price >= 0::numeric AND discount_price < price", name: "properties_discount_below_price"
     t.check_constraint "latitude IS NULL OR latitude >= '-90'::integer::numeric AND latitude <= 90::numeric", name: "properties_latitude_range"
     t.check_constraint "listing_type::text = ANY (ARRAY['sale'::character varying, 'rent'::character varying]::text[])", name: "properties_listing_type_allowed"
@@ -88,7 +92,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_062057) do
     t.index ["user_id", "property_id"], name: "index_watchlist_items_on_user_id_and_property_id", unique: true
   end
 
-  add_foreign_key "properties", "users", on_delete: :cascade
+  add_foreign_key "properties", "users", column: "seller_id", on_delete: :cascade
   add_foreign_key "property_images", "properties", on_delete: :cascade
   add_foreign_key "watchlist_items", "properties", on_delete: :cascade
   add_foreign_key "watchlist_items", "users", on_delete: :cascade

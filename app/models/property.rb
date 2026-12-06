@@ -4,11 +4,24 @@ class Property < ApplicationRecord
   enum :listing_type, %w[ sale rent ].index_by(&:itself), validate: true
   enum :status, %w[ available under_offer sold leased ].index_by(&:itself), validate: true
 
-  belongs_to :user # the owner: only they can edit or delete the listing
+  # The person who listed it: only they can edit or delete it. Optional, because
+  # a listing can come from somewhere else (an agency, an import); every listing
+  # still has contact details, which are what buyers use to get in touch.
+  belongs_to :seller, class_name: "User", optional: true, inverse_of: :listings
   has_many :watchlist_items, dependent: :delete_all
   has_many :images, -> { order(:position, :id) }, class_name: "PropertyImage", dependent: :delete_all, inverse_of: :property
 
+  # Digits, spaces, + ( ) - and dots, with at least 6 digits: "+61 412 345 678", "(03) 9000 1234".
+  PHONE_FORMAT = /\A(?=(?:\D*\d){6})[\d\s+().-]+\z/
+
+  normalizes :contact_name, :contact_phone, with: ->(value) { value.strip.presence }
+  normalizes :contact_email, with: ->(value) { value.strip.downcase.presence }
+
   validates :title, :address, :suburb_or_city, presence: true
+  validates :contact_name, presence: true, length: { maximum: 100 }
+  validates :contact_email, length: { maximum: 255 }, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
+  validates :contact_phone, length: { maximum: 30 }, format: { with: PHONE_FORMAT }, allow_nil: true
+  validate :contact_email_or_phone
   validates :price, presence: true, numericality: { greater_than_or_equal_to: 0 }
   validates :discount_price, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :rooms, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
@@ -21,7 +34,8 @@ class Property < ApplicationRecord
   after_commit { PropertyCache.expire! }
 
   API_ATTRIBUTES = %w[
-    id title description rooms property_type listing_type status address suburb_or_city created_at updated_at
+    id title description rooms property_type listing_type status address suburb_or_city
+    seller_id contact_name contact_email contact_phone created_at updated_at
   ].freeze
   NUMBER_ATTRIBUTES = %w[ price discount_price latitude longitude ].freeze
 
@@ -53,6 +67,10 @@ class Property < ApplicationRecord
   end
 
   private
+    def contact_email_or_phone
+      errors.add(:contact_email, "or phone number is required") if contact_email.nil? && contact_phone.nil?
+    end
+
     def discount_below_price
       return if discount_price.nil? || price.nil?
 

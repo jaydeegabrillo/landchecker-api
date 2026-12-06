@@ -13,7 +13,10 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
   # Only PATCH is routed for update (no PUT), so every route is in Swagger.
-  resources :users, only: %i[ create show destroy ]
+  resources :users, only: %i[ create show destroy ] do
+    # "My listings": the properties this person is the seller of.
+    resources :properties, only: :index, controller: "user_listings"
+  end
   patch "users/:id" => "users#update"
 
   post "login" => "sessions#create"
