@@ -124,7 +124,7 @@ GEM
     json-schema (6.2.1)
       addressable (~> 2.8)
       bigdecimal (>= 3.1, < 5)
-    jwt (3.3.2)
+    jwt (3.4.0)
       base64
     kamal (2.12.0)
       activesupport (>= 7.0)
@@ -396,7 +396,7 @@ DEPENDENCIES
   brakeman
   bundler-audit
   debug
-  jwt (~> 3.3)
+  jwt (~> 3.4)
   kamal
   pg (~> 1.1)
   puma (>= 5.0)
